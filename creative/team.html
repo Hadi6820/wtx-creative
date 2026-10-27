@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Tim Kreatif · WTX Creative</title>
+    <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/creative.css" />
+  </head>
+  <body class="creative" data-page="tim" data-nav="tim" data-base="../">
+    <div class="app">
+      <aside class="side" id="side"></aside>
+      <div class="main" id="main">
+        <div class="wrap">
+          <header>
+            <div class="top">
+              <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
+              <div>
+                <h1>Tim Kreatif</h1>
+                <p class="sub">Anggota tim dan beban kerjanya</p>
+              </div>
+            </div>
+          </header>
+          <main>
+            <div class="cards" id="tim"></div>
+          </main>
+        </div>
+      </div>
+    </div>
+    <script src="../assets/js/auth.js"></script>
+    <script>
+      // KUNCI UTAMA: Wajib panggil fungsi ini di halaman HRIS
+      requireAuth(["Creative", "IT"]);
+    </script>
+    <script src="../hris/assets/js/payroll.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+    <script src="../hris/assets/js/hris.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script src="assets/js/team.js"></script>
+  </body>
+</html>

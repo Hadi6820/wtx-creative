@@ -1,0 +1,27 @@
+- seed 41 tidak boleh ada terlambat dan izin //done
+- slip gaji kalo bisa dikirim ke email //dikirim hanya melalui team hr & finance
+- akun pegawai bayangan untuk uji coba //done
+- finance buatkan page Budget/Anggaran //done
+- finance buatkan page Utang & Piutang //done
+- buat news yang dimana dalam 1 js akan membuat news itu masuk ke setiap portal team (membedakan news / update dengan kategori role) //done
+- buat page rekrutmen //done
+- portal utama pegawai //done
+
+- buat data laporan dummy dari portal.js
+- portal client //nanti lah itu capek awak
+- nih, sama buatkan jika divisi nya bizdev, section proyek berjalan klien itu button ajukan anggaran dibuat disabled
+
+Penjelasan hitungan gaji:
+- Tunjangan pokok       = Gaji pokok x 10%
+- Tunjangan jabatan     = Gaji pokok x 10%
+- Bonus target kerja    = Gaji pokok x 5%
+- Uang transport        = 20.000 x jumlah kehadiran
+- Lembur                = jam lembur x ((gaji pokok / 173) x 1,5)
+
+- Potongan telat        = jumlah telat x 25.000
+- Potongan alpha        = jumlah alpha x (gaji pokok / 22)
+- PPH21                 = Gaji pokok x 5%
+- BPJS Kesehatan        = Gaji pokok x 2%
+- BPJS Tenaga Kerja     = Gaji pokok x 2%
+
+Ket: izin lebih 12 kali = alpha

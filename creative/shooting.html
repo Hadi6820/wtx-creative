@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Shooting · WTX Creative</title>
+    <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/creative.css" />
+  </head>
+  <body
+    class="creative"
+    data-page="shooting"
+    data-nav="shooting"
+    data-base="../"
+  >
+    <div class="app">
+      <aside class="side" id="side"></aside>
+      <div class="main" id="main">
+        <div class="wrap">
+          <header>
+            <div class="top">
+              <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
+              <div>
+                <h1>Shooting</h1>
+                <p class="sub">Jadwal shooting dan crew</p>
+              </div>
+            </div>
+          </header>
+          <main>
+            <section class="panel">
+              <h3>Jadwalkan shooting</h3>
+              <form class="form" id="fShoot">
+                <label class="f"
+                  >Judul<input type="text" name="judul" required maxlength="80"
+                /></label>
+                <div class="f2">
+                  <label class="f"
+                    >Tanggal<input type="date" name="tgl" required
+                  /></label>
+                  <label class="f"
+                    >Lokasi<input
+                      type="text"
+                      name="lokasi"
+                      required
+                      maxlength="80"
+                  /></label>
+                </div>
+                <div class="f2">
+                  <label class="f"
+                    >Jam mulai<input
+                      type="time"
+                      name="mulai"
+                      value="09:00"
+                      required
+                  /></label>
+                  <label class="f"
+                    >Jam selesai<input
+                      type="time"
+                      name="selesai"
+                      value="13:00"
+                      required
+                  /></label>
+                </div>
+                <div class="f">
+                  Crew
+                  <div class="crew" id="crewBox"></div>
+                </div>
+                <div>
+                  <button class="btn p big" type="submit">Simpan jadwal</button>
+                  <!-- <span class="tag t-warn"
+                    >Sistem sedang diperbaiki ya dek, manual aja dulu lapor ke
+                    HR</span
+                  > -->
+                </div>
+              </form>
+              <div class="msg" id="fMsg" aria-live="polite"></div>
+            </section>
+            <section class="panel">
+              <h3>Mendatang</h3>
+              <div id="nanti"></div>
+            </section>
+            <section class="panel">
+              <h3>Riwayat terakhir</h3>
+              <div id="lalu"></div>
+            </section>
+          </main>
+        </div>
+      </div>
+    </div>
+    <script src="../assets/js/auth.js"></script>
+    <script>
+      // KUNCI UTAMA: Wajib panggil fungsi ini di halaman HRIS
+      requireAuth(["Director", "Lead", "IT"]);
+    </script>
+    <script src="../hris/assets/js/payroll.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+    <script src="../hris/assets/js/hris.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script src="assets/js/shooting.js"></script>
+  </body>
+</html>

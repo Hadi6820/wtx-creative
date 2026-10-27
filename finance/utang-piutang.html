@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Utang &amp; Piutang · Finance WTX</title>
+    <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/finance.css" />
+  </head>
+  <body data-page="utang" data-base="../" data-jurnal="on">
+    <div class="app">
+      <aside class="side" id="side"></aside>
+      <div class="main fx-page" id="main">
+        <div class="top">
+          <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
+          <div class="fx-head" style="flex: 1">
+            <div>
+              <h1>Utang &amp; Piutang</h1>
+              <div class="meta" id="sub">
+                Tagihan dari vendor dan pembayaran dari pelanggan
+              </div>
+            </div>
+            <div class="acts">
+              <button class="fx-btn" id="btnUtang" type="button">
+                + Catat utang
+              </button>
+              <button class="fx-btn p" id="btnPiutang" type="button">
+                + Catat piutang
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <section class="stats" id="stats"></section>
+
+        <div class="fx-tools">
+          <input
+            class="fx-in"
+            id="cari"
+            type="search"
+            placeholder="Cari vendor / pelanggan / no. dokumen"
+            aria-label="Cari"
+            style="flex: 1; min-width: 200px"
+          />
+          <div class="tabs" id="tabTipe"></div>
+          <div class="tabs" id="tabSt"></div>
+        </div>
+
+        <div class="cols">
+          <section class="panel">
+            <h3 id="listTitle">Daftar transaksi</h3>
+            <div class="meta" id="listN" style="margin: -8px 0 8px"></div>
+            <div id="list" class="fx-scroll"></div>
+          </section>
+          <div>
+            <section class="panel">
+              <h3>Umur jatuh tempo</h3>
+              <div class="meta" style="margin: -8px 0 6px">
+                Sisa tagihan yang belum lunas
+              </div>
+              <div id="aging" class="fx-scroll s"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Form catat / ubah transaksi -->
+    <dialog id="dlgForm" class="fx-dlg">
+      <form id="frm" autocomplete="off">
+        <h3 id="frmTitle">Catat utang</h3>
+        <div class="meta" id="frmSub"></div>
+        <div class="fx-grid">
+          <label class="fx-f w"
+            ><span id="lblPihak">Vendor</span>
+            <input
+              class="fx-in"
+              id="fPihak"
+              list="dlPihak"
+              maxlength="80"
+              required
+            />
+            <datalist id="dlPihak"></datalist>
+          </label>
+          <label class="fx-f"
+            >No. dokumen / invoice
+            <input class="fx-in" id="fNo" maxlength="40" />
+          </label>
+          <label class="fx-f"
+            >Jumlah tagihan (Rp)
+            <input
+              class="fx-in"
+              id="fJumlah"
+              type="number"
+              min="1000"
+              step="1000"
+              required
+            />
+          </label>
+          <label class="fx-f"
+            >Tanggal terbit
+            <input class="fx-in" id="fTgl" type="date" required />
+          </label>
+          <label class="fx-f"
+            >Jatuh tempo
+            <input class="fx-in" id="fTempo" type="date" required />
+          </label>
+          <label class="fx-f w"
+            >Keterangan (opsional)
+            <textarea class="fx-in" id="fKet" maxlength="300"></textarea>
+          </label>
+        </div>
+        <div class="fx-err" id="frmErr" aria-live="polite"></div>
+        <div class="fx-acts">
+          <button class="fx-btn" type="button" id="frmBatal">Batal</button>
+          <button class="fx-btn p" type="submit">Simpan</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Detail transaksi + riwayat pembayaran -->
+    <dialog id="dlgDet" class="fx-dlg">
+      <div id="detBox"></div>
+    </dialog>
+
+    <script src="../hris/assets/js/payroll.js"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script>
+      // KUNCI UTAMA: Wajib panggil fungsi ini di halaman Finance
+      requireAuth(["Finance", "IT"]);
+    </script>
+    <script src="assets/js/sidebar.js"></script>
+    <script src="../hris/assets/js/hris.js"></script>
+    <script src="../bizdev/assets/js/bd-data.js"></script>
+    <script src="assets/js/keuangan-data.js"></script>
+    <script src="assets/js/jurnal.js"></script>
+    <script src="assets/js/utang-piutang.js"></script>
+  </body>
+</html>

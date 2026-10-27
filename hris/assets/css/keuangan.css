@@ -1,0 +1,385 @@
+/* Gaya khusus halaman Anggaran (dimuat SETELAH styles.css).
+   Tema neo-brutalist mengikuti styles.css; semua kelas berawalan "fx-" supaya tidak bentrok. */
+
+.fx-page .st b {
+  font-size: clamp(17px, 2vw, 22px);
+  overflow-wrap: anywhere;
+}
+
+.fx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fx-head .acts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fx-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 14px;
+}
+
+.fx-tools .tabs {
+  margin: 0;
+}
+
+/* ---- input, dropdown, textarea ---- */
+.fx-in {
+  font: inherit;
+  font-weight: 600;
+  color: #000;
+  background: #fff;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+select.fx-in {
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.fx-in:focus-visible {
+  outline: 3px dashed var(--ink);
+  outline-offset: 3px;
+}
+
+textarea.fx-in {
+  resize: vertical;
+  min-height: 96px;
+}
+
+/* ---- tombol ---- */
+.fx-btn {
+  font: inherit;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  color: #000;
+  padding: 7px 14px;
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 3px 3px 0 var(--ink);
+  transition:
+    transform 0.1s,
+    box-shadow 0.1s;
+}
+
+.fx-btn:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+.fx-btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+.fx-btn.p {
+  background: #ffd23f;
+}
+
+.fx-btn.d {
+  background: var(--badbg);
+  color: var(--ink);
+}
+
+.fx-btn.s {
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
+
+.fx-btn:disabled,
+.fx-btn:disabled:hover {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+/* ---- baris daftar anggaran ---- */
+.fx-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 6px 14px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px dashed var(--soft);
+  padding: 12px 4px;
+  cursor: pointer;
+}
+
+.fx-row:hover {
+  background: rgba(122, 77, 255, 0.08);
+}
+
+.fx-row:last-child {
+  border-bottom: 0;
+}
+
+.fx-row .i {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fx-row .i b {
+  font-weight: 800;
+}
+
+.fx-row .i small,
+.fx-amt small,
+.fx-line small {
+  color: var(--mut);
+  font-size: 12.5px;
+}
+
+.fx-amt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  font-weight: 800;
+}
+
+.fx-row .fx-bar {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 560px) {
+  .fx-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .fx-row .tag {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+/* ---- progress bar ---- */
+.fx-bar {
+  height: 14px;
+  border: 2.5px solid var(--ink);
+  border-radius: 99px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.fx-bar i {
+  display: block;
+  height: 100%;
+  background: var(--okbg);
+}
+
+.fx-bar i.warn {
+  background: var(--warnbg);
+}
+
+.fx-bar i.bad {
+  background: var(--badbg);
+}
+
+.fx-bar i.acc {
+  background: var(--accbg);
+}
+
+/* ---- penggunaan per divisi ---- */
+.fx-div {
+  padding: 8px 0;
+}
+
+.fx-div .top2 {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+
+.fx-div .top2 small {
+  color: var(--mut);
+}
+
+/* ---- dialog form & detail ---- */
+.fx-dlg {
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  padding: 22px;
+  width: min(600px, 94vw);
+  max-height: 92vh;
+  overflow: auto;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+
+.fx-dlg::backdrop {
+  background: rgba(17, 17, 17, 0.6);
+}
+
+.fx-dlg h3 {
+  margin: 0 0 4px;
+}
+
+.fx-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 14px 0;
+}
+
+.fx-grid .w {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 560px) {
+  .fx-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fx-f {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.fx-f .fx-in {
+  font-size: 14px;
+}
+
+.fx-acts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.fx-err {
+  color: var(--bad);
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 18px;
+}
+
+.fx-kv {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.fx-kv > div {
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: #fff;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.fx-kv > div:nth-child(3n + 1) {
+  background: #e4ff9e;
+}
+
+.fx-kv > div:nth-child(3n + 2) {
+  background: #ffe27a;
+}
+
+.fx-kv > div:nth-child(3n + 3) {
+  background: #b8f1f3;
+}
+
+.fx-kv span {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.fx-kv b {
+  font-size: 15px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .fx-kv {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fx-sec {
+  margin-top: 16px;
+}
+
+.fx-sec h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.fx-line {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 2px dashed var(--soft);
+  font-size: 14px;
+}
+
+.fx-line > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fx-note {
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  background: var(--badbg);
+}
+
+.fx-log {
+  font-size: 12.5px;
+  color: var(--mut);
+  line-height: 1.7;
+}
+
+.fx-inline {
+  display: grid;
+  grid-template-columns: 140px 1fr 150px auto;
+  gap: 8px;
+  align-items: end;
+}
+
+@media (max-width: 700px) {
+  .fx-inline {
+    grid-template-columns: 1fr 1fr;
+  }
+}

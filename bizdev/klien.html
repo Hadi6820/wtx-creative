@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Daftar klien · WTX Business Development</title>
+    <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/bizdev.css" />
+  </head>
+  <body class="bd" data-page="klien" data-nav="klien" data-base="../">
+    <div class="app">
+      <aside class="side" id="side"></aside>
+      <div class="main" id="main">
+        <div class="wrap">
+          <header>
+            <div class="top">
+              <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
+              <div>
+                <h1>Daftar klien</h1>
+                <p class="sub" id="sub">
+                  Semua klien, status pipeline, dan tagihannya
+                </p>
+              </div>
+            </div>
+            <div class="act">
+              <button class="btn p" id="btnBaru" type="button">
+                + Tambah klien
+              </button>
+            </div>
+          </header>
+          <main>
+            <div class="info" id="info" role="status" hidden></div>
+            <div class="stats" id="stats" style="margin-bottom: 18px"></div>
+            <div class="bar">
+              <input
+                class="in grow"
+                id="cari"
+                type="search"
+                placeholder="Cari nama, kontak, industri…"
+                aria-label="Cari klien"
+              />
+            </div>
+            <div class="tabs" id="tabs"></div>
+            <div class="cards" id="list"></div>
+          </main>
+        </div>
+      </div>
+    </div>
+    <dialog id="dlgDet" class="wide">
+      <div class="dbox" id="detBox"></div>
+    </dialog>
+    <dialog id="dlgForm">
+      <form class="dbox form" id="frm" autocomplete="off">
+        <h3 id="frmTitle">Tambah klien</h3>
+        <label class="f"
+          >Nama klien
+          <input
+            id="fNama"
+            maxlength="60"
+            required
+            placeholder="Nama klien / perusahaan"
+          />
+        </label>
+        <div class="f2">
+          <label class="f"
+            >Industri
+            <input
+              id="fIndustri"
+              list="dlInd"
+              maxlength="40"
+              placeholder="Mis. Fashion"
+            />
+            <datalist id="dlInd"></datalist>
+          </label>
+          <label class="f"
+            >Kontak utama
+            <input id="fKontak" maxlength="60" />
+          </label>
+        </div>
+        <div class="f2">
+          <label class="f"
+            >Telepon / WhatsApp
+            <input id="fTelp" type="tel" maxlength="30" />
+          </label>
+          <label class="f"
+            >Email
+            <input id="fEmail" type="email" maxlength="80" />
+          </label>
+        </div>
+        <label class="f"
+          >Alamat
+          <input id="fAlamat" maxlength="120" />
+        </label>
+        <label class="f"
+          >Catatan
+          <textarea id="fCatatan" maxlength="300"></textarea>
+        </label>
+        <div class="msg err" id="frmErr" aria-live="polite"></div>
+        <div class="acts">
+          <button class="btn" id="frmBatal" type="button">Batal</button>
+          <button class="btn p" type="submit">Simpan</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="../assets/js/auth.js"></script>
+    <script>
+      requireAuth(["BizDev", "IT"]);
+    </script>
+    <script src="../hris/assets/js/payroll.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+    <script src="../hris/assets/js/hris.js"></script>
+    <script src="assets/js/bd-data.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script src="assets/js/klien.js"></script>
+  </body>
+</html>

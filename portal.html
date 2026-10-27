@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Portal Pegawai · WTX</title>
+    <link rel="icon" type="image/x-icon" href="assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/portal.css" />
+  </head>
+  <body data-page="portal" data-nav="portal" data-base="./">
+    <div class="app">
+      <aside class="side" id="side"></aside>
+
+      <div class="main" id="main">
+        <div class="wrap">
+          <header>
+            <div class="top">
+              <button class="menu" id="menuBtn" aria-label="Buka menu">
+                ☰
+              </button>
+              <div>
+                <h1 id="pTitle">Beranda</h1>
+                <p class="sub" id="pSub"></p>
+              </div>
+            </div>
+          </header>
+
+          <main>
+            <!-- ================= BERANDA (GATEWAY) ================= -->
+            <div data-view="beranda">
+              <section class="panel" id="berandaInfo"></section>
+
+              <!-- News dari Tim IT (diisi lewat BizDev/updates.html) -->
+              <section class="panel" id="newsPanel">
+                <h3>News &amp; update dari Tim IT</h3>
+                <div id="news"></div>
+              </section>
+
+              <section class="panel">
+                <h3>Portal Divisi</h3>
+                <div class="cards" id="kartuPortal"></div>
+              </section>
+              <section class="panel">
+                <h3>Menu pegawai</h3>
+                <div class="cards" id="kartuMenu"></div>
+              </section>
+            </div>
+
+            <!-- ================= ABSENSI ================= -->
+            <div data-view="absensi" hidden>
+              <section class="panel" id="absen"></section>
+              <section class="panel">
+                <h3>Riwayat absensi <span id="bulan"></span></h3>
+                <div class="scroll" id="riwayat"></div>
+              </section>
+            </div>
+
+            <!-- ================= CUTI & IZIN ================= -->
+            <div data-view="cuti" hidden>
+              <div
+                class="stats"
+                id="cutiStats"
+                style="margin-bottom: 18px"
+              ></div>
+              <section class="panel">
+                <h3>Ajukan cuti / izin</h3>
+                <form class="form" id="fCuti">
+                  <label class="f"
+                    >Jenis pengajuan
+                    <select name="jenis">
+                      <option>Cuti tahunan</option>
+                      <option>Izin</option>
+                      <option>Sakit</option>
+                    </select>
+                  </label>
+                  <div class="f2">
+                    <label class="f"
+                      >Tanggal mulai<input type="date" name="mulai" required
+                    /></label>
+                    <label class="f"
+                      >Tanggal selesai<input
+                        type="date"
+                        name="selesai"
+                        required
+                    /></label>
+                  </div>
+                  <label class="f"
+                    >Alasan
+                    <textarea
+                      name="alasan"
+                      required
+                      maxlength="300"
+                      placeholder="Tulis alasan singkat…"
+                    ></textarea>
+                  </label>
+                  <div>
+                    <button class="btn p big" type="submit" id="btnCuti">
+                      Kirim pengajuan
+                    </button>
+                    <span class="tag t-warn" id="maintCuti" hidden></span>
+                  </div>
+                </form>
+                <div class="msg" id="fMsgCuti" aria-live="polite"></div>
+              </section>
+              <section class="panel">
+                <h3>Riwayat pengajuan saya</h3>
+                <div id="riwayatCuti"></div>
+              </section>
+            </div>
+
+            <!-- ================= JADWAL ================= -->
+            <div data-view="jadwal" hidden>
+              <section class="panel">
+                <h3>Jadwal kamu hari ini</h3>
+                <div id="jadwalHariIni"></div>
+              </section>
+              <section class="panel">
+                <h3>Jadwal 7 hari ke depan</h3>
+                <p class="meta" style="margin: -6px 0 12px">
+                  Tugas sesuai divisi tiap pegawai, tetap untuk tanggal yang
+                  sama, dan bergeser otomatis tiap hari.
+                </p>
+                <div class="scroll" id="jadwal" style="max-height: none"></div>
+              </section>
+            </div>
+
+            <!-- ================= LAPORAN ================= -->
+            <div data-view="laporan" hidden>
+              <section class="panel">
+                <h3>Laporkan hasil kerja</h3>
+                <form class="form" id="fLap">
+                  <div class="f2">
+                    <label class="f"
+                      >Tanggal<input type="date" name="tgl" required
+                    /></label>
+                    <label class="f"
+                      >Status
+                      <select name="status">
+                        <option>Selesai</option>
+                        <option>Sedang dikerjakan</option>
+                        <option>Terkendala</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label class="f"
+                    >Judul pekerjaan
+                    <input
+                      type="text"
+                      name="judul"
+                      required
+                      maxlength="80"
+                      placeholder="Contoh: Edit video profil klien"
+                    />
+                  </label>
+                  <label class="f"
+                    >Uraian hasil kerja
+                    <textarea
+                      name="uraian"
+                      required
+                      maxlength="600"
+                      placeholder="Apa yang sudah dikerjakan dan hasilnya…"
+                    ></textarea>
+                  </label>
+                  <label class="f"
+                    >Tautan hasil (opsional)
+                    <input type="url" name="link" placeholder="https://…" />
+                  </label>
+                  <div>
+                    <button class="btn p big" type="submit" id="btnLap">
+                      Kirim laporan
+                    </button>
+                    <span class="tag t-warn" id="maintLap" hidden></span>
+                  </div>
+                </form>
+                <div class="msg" id="fMsgLap" aria-live="polite"></div>
+              </section>
+              <section class="panel">
+                <div class="top2" style="margin-bottom: 12px">
+                  <h3 id="judulDaftar" style="margin: 0">Laporan saya</h3>
+                  <label class="f" id="lFilterWrap" hidden
+                    ><select id="lFilter" aria-label="Filter pegawai"></select
+                  ></label>
+                </div>
+                <div id="daftarLap"></div>
+              </section>
+            </div>
+
+            <!-- ================= REIMBURSEMENT ================= -->
+            <div data-view="reimbursement" hidden>
+              <div class="stats" id="rbStats" style="margin-bottom: 18px"></div>
+              <section class="panel">
+                <h3>Ajukan reimbursement</h3>
+                <p class="meta" style="margin: -6px 0 12px">
+                  Biaya kerja yang kamu talangi dulu akan diperiksa Finance,
+                  lalu dibayarkan ke kamu.
+                </p>
+                <form class="form" id="fRb" autocomplete="off">
+                  <div class="f2">
+                    <label class="f"
+                      >Kategori
+                      <select name="kategori"></select>
+                    </label>
+                    <label class="f"
+                      >Tanggal transaksi<input type="date" name="tgl" required
+                    /></label>
+                  </div>
+                  <label class="f"
+                    >Keterangan
+                    <input
+                      type="text"
+                      name="ket"
+                      required
+                      maxlength="90"
+                      placeholder="Contoh: Grab ke lokasi shooting klien"
+                    />
+                  </label>
+                  <div class="f2">
+                    <label class="f"
+                      >Jumlah (Rp)<input
+                        type="number"
+                        name="jumlah"
+                        required
+                        min="1000"
+                        step="1000"
+                    /></label>
+                    <label class="f"
+                      >No. nota / bukti
+                      <input
+                        type="text"
+                        name="bukti"
+                        maxlength="60"
+                        placeholder="No. nota atau tautan foto nota"
+                      />
+                    </label>
+                  </div>
+                  <div>
+                    <button class="btn p big" type="submit" id="btnRb">
+                      Ajukan reimbursement
+                    </button>
+                    <span class="tag t-warn" id="maintRb" hidden></span>
+                  </div>
+                </form>
+                <div class="msg" id="fMsgRb" aria-live="polite"></div>
+              </section>
+              <section class="panel">
+                <div class="top2" style="margin-bottom: 12px">
+                  <h3 style="margin: 0">Riwayat klaim saya</h3>
+                  <label class="f"
+                    ><select id="rbFilter" aria-label="Filter status"></select
+                  ></label>
+                </div>
+                <div class="scroll-list" id="riwayatRb"></div>
+              </section>
+            </div>
+
+            <!-- ================= PENGATURAN ================= -->
+            <div data-view="pengaturan" hidden>
+              <div id="profil"></div>
+            </div>
+          </main>
+        </div>
+      </div>
+    </div>
+
+    <dialog id="dlg"><div class="sl" id="slipBox"></div></dialog>
+
+    <script src="assets/js/auth.js"></script>
+    <script>
+      // Gateway: semua peran yang boleh login harus ada di daftar ini.
+      // Tambahkan peran yang dipakai portal Creative / Bizdev jika berbeda.
+      requireAuth(["Admin", "HR", "Finance", "IT", "Creative", "BizDev"]);
+    </script>
+    <script src="hris/assets/js/payroll.js"></script>
+    <script src="hris/assets/js/hris.js"></script>
+    <script src="assets/js/portal.js"></script>
+    <script src="assets/js/news-dummy.js"></script>
+    <script src="assets/js/news.js"></script>
+  </body>
+</html>

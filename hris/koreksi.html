@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Koreksi Absensi - HRIS WTX</title>
+    <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/hris.css" />
+    <style>
+      /* Form koreksi melebar penuh di atas daftar permintaan */
+      .kform {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+      }
+      .kform .span {
+        grid-column: 1 / -1;
+      }
+      .kform .f textarea {
+        min-height: 72px;
+      }
+      @media (max-width: 760px) {
+        .kform {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body data-page="koreksi" data-nav="koreksi" data-base="../">
+    <div class="app">
+      <aside class="side" id="side"></aside>
+      <div class="main" id="main">
+        <div class="wrap">
+          <header>
+            <div class="top">
+              <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
+              <div>
+                <h1>Koreksi Absensi</h1>
+                <p class="sub">
+                  Permintaan koreksi absen &amp; pengecekan cuti / izin
+                </p>
+              </div>
+            </div>
+            <div class="pick">
+              <select id="selM" aria-label="Bulan"></select
+              ><select id="selY" aria-label="Tahun"></select>
+            </div>
+          </header>
+
+          <div class="stats" id="kStats" style="margin-bottom: 18px"></div>
+
+          <div class="tabs" id="kTabs">
+            <button class="chip" data-tab="koreksi" aria-pressed="true">
+              Koreksi absensi
+            </button>
+            <button class="chip" data-tab="cuti" aria-pressed="false">
+              Cek cuti &amp; izin
+            </button>
+          </div>
+
+          <!-- Tab 1: koreksi absensi (form di atas, daftar di bawah) -->
+          <div id="pnlKoreksi">
+            <section class="panel" id="pnlForm">
+              <h3>Ajukan koreksi</h3>
+              <p class="meta" id="kRole" style="margin: -4px 0 12px"></p>
+              <form class="form kform" id="kForm" novalidate>
+                <label class="f"
+                  >Pegawai<select id="fPeg" required></select
+                ></label>
+                <label class="f"
+                  >Tanggal<input type="date" id="fTgl" required
+                /></label>
+                <label class="f"
+                  >Jenis koreksi<select id="fJenis">
+                    <option>Lupa absen masuk</option>
+                    <option>Lupa absen pulang</option>
+                    <option>Salah jam masuk / pulang</option>
+                    <option>Alpa → hadir (ada bukti kehadiran)</option>
+                    <option>Izin → hadir (cuti dibatalkan)</option>
+                  </select></label
+                >
+                <div
+                  class="item span"
+                  id="fInfo"
+                  style="margin: 0"
+                  aria-live="polite"
+                ></div>
+                <label class="f"
+                  >Jam masuk<input type="time" id="fMasuk" required
+                /></label>
+                <label class="f"
+                  >Jam pulang<input type="time" id="fKeluar"
+                /></label>
+                <label class="f span"
+                  >Alasan<textarea
+                    id="fAlasan"
+                    placeholder="Mis. mesin absen error, lupa tap, sedang meeting di luar kantor"
+                    required
+                  ></textarea>
+                </label>
+                <div class="act span">
+                  <button class="btn p" type="submit">Kirim permintaan</button>
+                  <button class="btn" type="reset" id="fReset">Reset</button>
+                </div>
+                <div class="msg span" id="kMsg" aria-live="polite"></div>
+              </form>
+            </section>
+
+            <section class="panel">
+              <h3>Daftar permintaan</h3>
+              <div class="tabs" id="kFilter"></div>
+              <div class="scroll" id="kList"></div>
+              <div class="msg err" id="kListMsg" aria-live="polite"></div>
+            </section>
+          </div>
+
+          <!-- Tab 2: cek cuti & izin -->
+          <div id="pnlCuti" hidden>
+            <section class="panel">
+              <h3 id="cutiJudul">Pengajuan cuti &amp; izin</h3>
+              <p class="meta" style="margin-top: -4px">
+                Pengajuan dibentuk otomatis dari hari <b>izin</b> pada data
+                absensi, lalu dicek ulang terhadap absensi.
+              </p>
+              <div class="scroll" id="cutiList"></div>
+            </section>
+            <section class="panel">
+              <h3 id="saldoJudul">Saldo cuti</h3>
+              <div class="scroll" id="cutiSaldo"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="../assets/js/auth.js"></script>
+    <script>
+      // KUNCI UTAMA: Wajib panggil fungsi ini di halaman HRIS
+      requireAuth(["HR", "IT"]);
+    </script>
+    <script src="assets/js/payroll.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+    <script src="assets/js/hris.js"></script>
+    <script src="assets/js/koreksi.js"></script>
+  </body>
+</html>

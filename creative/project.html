@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Project · WTX Creative</title>
+    <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/creative.css" />
+  </head>
+  <body class="creative" data-page="proyek" data-nav="proyek" data-base="../">
+    <div class="app">
+      <aside class="side" id="side"></aside>
+      <div class="main" id="main">
+        <div class="wrap">
+          <header>
+            <div class="top">
+              <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
+              <div>
+                <h1>Proyek</h1>
+                <p class="sub">Papan proyek dari brief sampai selesai</p>
+              </div>
+            </div>
+          </header>
+          <main>
+            <div class="top2" style="margin-bottom: 14px">
+              <span class="meta"
+                >Pindahkan tahap dengan tombol ◀ ▶ di tiap kartu.</span
+              >
+              <!-- <span class="tag t-warn"
+                >Sistem sedang diperbaiki ya dek, manual aja dulu lapor ke
+                HR</span
+              > -->
+              <button class="btn p" id="btnBaru">+ Proyek baru</button>
+            </div>
+            <section class="panel" id="fWrap" hidden>
+              <h3>Proyek baru</h3>
+              <form class="form" id="fProyek">
+                <label class="f"
+                  >Judul proyek<input
+                    type="text"
+                    name="judul"
+                    required
+                    maxlength="80"
+                /></label>
+                <div class="f2">
+                  <label class="f"
+                    >Klien<input
+                      type="text"
+                      name="klien"
+                      required
+                      maxlength="60"
+                  /></label>
+                  <label class="f">Jenis<select name="jenis"></select></label>
+                </div>
+                <div class="f2">
+                  <label class="f"
+                    >Deadline<input type="date" name="deadline" required
+                  /></label>
+                  <label class="f">PIC<select name="pic"></select></label>
+                </div>
+                <label class="f"
+                  >Brief<textarea
+                    name="brief"
+                    maxlength="400"
+                    placeholder="Tujuan, deliverable, referensi…"
+                  ></textarea>
+                </label>
+                <div>
+                  <button class="btn p big" type="submit">Simpan proyek</button>
+                </div>
+              </form>
+            </section>
+            <div class="board" id="board"></div>
+          </main>
+        </div>
+      </div>
+    </div>
+    <script src="../assets/js/auth.js"></script>
+    <script>
+      // KUNCI UTAMA: Wajib panggil fungsi ini di halaman HRIS
+      requireAuth(["Creative", "IT"]);
+    </script>
+    <script src="../hris/assets/js/payroll.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+    <script src="../hris/assets/js/hris.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script src="assets/js/project.js"></script>
+  </body>
+</html>

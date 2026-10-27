@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Anggaran · Finance WTX</title>
+    <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/finance.css" />
+  </head>
+  <body data-page="anggaran" data-base="../" data-jurnal="on">
+    <div class="app">
+      <aside class="side" id="side"></aside>
+      <div class="main fx-page" id="main">
+        <div class="top">
+          <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
+          <div class="fx-head" style="flex: 1">
+            <div>
+              <h1>Anggaran</h1>
+              <div class="meta" id="sub">
+                Susun, ajukan, dan pantau penggunaan anggaran divisi
+              </div>
+            </div>
+            <div class="acts">
+              <button class="fx-btn p" id="btnBaru" type="button">
+                + Susun anggaran
+              </button>
+              <!-- <button class="fx-btn p" id="btnBaru" type="button" disabled>
+                + Susun anggaran
+              </button> -->
+            </div>
+          </div>
+        </div>
+
+        <div class="fx-tools">
+          <select class="fx-in" id="selM" aria-label="Bulan"></select>
+          <select class="fx-in" id="selY" aria-label="Tahun"></select>
+          <select class="fx-in" id="selDiv" aria-label="Divisi"></select>
+          <div class="tabs" id="tabs"></div>
+        </div>
+
+        <section class="stats" id="stats"></section>
+
+        <div class="cols">
+          <section class="panel">
+            <h3>Daftar anggaran</h3>
+            <div class="meta" id="listN" style="margin: -8px 0 8px"></div>
+            <div id="list" class="fx-scroll"></div>
+          </section>
+          <div>
+            <section class="panel">
+              <h3 id="divTitle">Penggunaan per divisi</h3>
+              <div class="meta" style="margin: -8px 0 6px">
+                Hanya anggaran yang sudah disetujui
+              </div>
+              <div id="divChart" class="fx-scroll s"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Form susun / ubah anggaran -->
+    <dialog id="dlgForm" class="fx-dlg">
+      <form id="frm" autocomplete="off">
+        <h3 id="frmTitle">Susun anggaran</h3>
+        <div class="meta">Draf bisa diubah kapan saja sebelum diajukan.</div>
+        <div class="meta" id="frmOleh"></div>
+        <div class="fx-grid">
+          <label class="fx-f w"
+            >Judul / keperluan
+            <input class="fx-in" id="fJudul" maxlength="80" required />
+          </label>
+          <label class="fx-f"
+            >Divisi
+            <select class="fx-in" id="fDivisi" required></select>
+          </label>
+          <label class="fx-f"
+            >Kategori
+            <select class="fx-in" id="fKategori" required></select>
+          </label>
+          <label class="fx-f"
+            >Periode
+            <input class="fx-in" id="fPeriode" type="month" required />
+          </label>
+          <label class="fx-f"
+            >Jumlah (Rp)
+            <input
+              class="fx-in"
+              id="fJumlah"
+              type="number"
+              min="1000"
+              step="1000"
+              required
+            />
+          </label>
+          <label class="fx-f w"
+            >Alasan / rincian (opsional)
+            <textarea class="fx-in" id="fCatatan" maxlength="400"></textarea>
+          </label>
+        </div>
+        <div class="fx-err" id="frmErr" aria-live="polite"></div>
+        <div class="fx-acts">
+          <button class="fx-btn" type="button" id="frmBatal">Batal</button>
+          <button class="fx-btn" type="submit" value="draf">Simpan draf</button>
+          <button class="fx-btn p" type="submit" value="ajukan">
+            Simpan &amp; ajukan
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Detail anggaran + realisasi -->
+    <dialog id="dlgDet" class="fx-dlg">
+      <div id="detBox"></div>
+    </dialog>
+
+    <script src="../hris/assets/js/payroll.js"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script>
+      // KUNCI UTAMA: Wajib panggil fungsi ini di halaman Finance
+      requireAuth(["Finance", "IT"]);
+    </script>
+    <script src="assets/js/sidebar.js"></script>
+    <script src="../hris/assets/js/hris.js"></script>
+    <script src="../bizdev/assets/js/bd-data.js"></script>
+    <script src="assets/js/keuangan-data.js"></script>
+    <script src="assets/js/jurnal.js"></script>
+    <script src="assets/js/anggaran.js"></script>
+  </body>
+</html>

@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Kelola News · BizDev WTX</title>
+    <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/bizdev.css" />
+  </head>
+  <body data-page="updates" data-nav="updates" data-base="../">
+    <div class="app">
+      <aside class="side" id="side"></aside>
+      <div class="main" id="main">
+        <div class="wrap narrow">
+          <header>
+            <div class="top">
+              <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
+              <div>
+                <h1>Kelola News</h1>
+                <p class="sub">
+                  Berita &amp; update yang tampil di Portal Pegawai · khusus Tim
+                  IT
+                </p>
+              </div>
+            </div>
+          </header>
+          <main>
+            <section class="panel">
+              <h3>Tulis news baru</h3>
+              <div class="form" id="newsForm">
+                <div class="f2">
+                  <label class="f"
+                    >Judul
+                    <input
+                      id="nTitle"
+                      type="text"
+                      maxlength="90"
+                      placeholder="Contoh: Maintenance server Sabtu malam"
+                  /></label>
+                  <label class="f"
+                    >Kategori
+                    <select id="nCat">
+                      <option value="Info">Info</option>
+                      <option value="Update sistem">Update sistem</option>
+                      <option value="Maintenance">Maintenance</option>
+                      <option value="Penting">Penting</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="f"
+                  >Isi
+                  <textarea
+                    id="nBody"
+                    maxlength="600"
+                    placeholder="Tulis isi news di sini..."
+                  ></textarea>
+                </label>
+                <div class="act">
+                  <button class="btn p" id="nSave" type="button">
+                    Terbitkan
+                  </button>
+                  <button class="btn" id="nClear" type="button">
+                    Bersihkan
+                  </button>
+                </div>
+                <div class="msg" id="nMsg" role="status"></div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <h3>Daftar news</h3>
+              <div class="meta" id="nCount"></div>
+              <div id="nList"></div>
+            </section>
+          </main>
+        </div>
+      </div>
+    </div>
+
+    <script src="../hris/assets/js/payroll.js"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script>
+      // Hanya role IT yang boleh membuka halaman ini
+      requireAuth(["IT"]);
+    </script>
+    <script src="assets/js/sidebar.js"></script>
+    <script>
+      (() => {
+        const NEWS_KEY = "wtx_news";
+        const q = (s) => document.querySelector(s);
+        const TAG = {
+          Info: "t-acc",
+          "Update sistem": "t-ok",
+          Maintenance: "t-warn",
+          Penting: "t-bad",
+        };
+
+        function esc(s) {
+          return String(s).replace(
+            /[&<>"']/g,
+            (c) =>
+              ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;",
+              })[c],
+          );
+        }
+
+        function load() {
+          try {
+            const a = JSON.parse(localStorage.getItem(NEWS_KEY) || "[]");
+            return Array.isArray(a) ? a : [];
+          } catch (e) {
+            return [];
+          }
+        }
+
+        function save(list) {
+          localStorage.setItem(NEWS_KEY, JSON.stringify(list));
+        }
+
+        function fmt(ts) {
+          return new Date(ts).toLocaleString("id-ID", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+        }
+
+        function say(text, err) {
+          const m = q("#nMsg");
+          m.textContent = text;
+          m.className = "msg" + (err ? " err" : text ? " ok" : "");
+        }
+
+        function render() {
+          const list = load().sort((a, b) => b.ts - a.ts);
+          q("#nCount").textContent = list.length + " news tersimpan";
+          q("#nList").innerHTML =
+            list
+              .map(
+                (n) => `<div class="item">
+          <div class="top2">
+            <b>${esc(n.title)}</b>
+            <span class="tag ${TAG[n.cat] || "t-acc"}">${esc(n.cat)}</span>
+          </div>
+          <p>${esc(n.body)}</p>
+          <div class="top2">
+            <span class="meta">${fmt(n.ts)} · ${esc(n.by || "Tim IT")}</span>
+            <button class="btn" type="button" data-del="${esc(n.id)}">Hapus</button>
+          </div>
+        </div>`,
+              )
+              .join("") ||
+            `<p class="meta">Belum ada news. Tulis yang pertama di atas.</p>`;
+        }
+
+        q("#nSave").addEventListener("click", () => {
+          const title = q("#nTitle").value.trim();
+          const body = q("#nBody").value.trim();
+          if (!title || !body) {
+            say("Judul dan isi wajib diisi.", true);
+            return;
+          }
+          const list = load();
+          list.push({
+            id: "n" + Date.now(),
+            title,
+            body,
+            cat: q("#nCat").value,
+            by: "Tim IT",
+            ts: Date.now(),
+          });
+          save(list);
+          q("#nTitle").value = "";
+          q("#nBody").value = "";
+          say("News berhasil diterbitkan, langsung tampil di Portal Pegawai.");
+          render();
+        });
+
+        q("#nClear").addEventListener("click", () => {
+          q("#nTitle").value = "";
+          q("#nBody").value = "";
+          say("");
+        });
+
+        document.addEventListener("click", (ev) => {
+          const b = ev.target.closest("button[data-del]");
+          if (!b) return;
+          if (!confirm("Hapus news ini?")) return;
+          save(load().filter((n) => n.id !== b.dataset.del));
+          render();
+        });
+
+        render();
+      })();
+    </script>
+  </body>
+</html>

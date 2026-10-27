@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Timesheet · HRIS WTX</title>
+    <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/hris.css" />
+  </head>
+  <body data-page="timesheet" data-nav="timesheet" data-base="../">
+    <div class="app">
+      <aside class="side" id="side"></aside>
+      <div class="main" id="main">
+        <div class="wrap">
+          <header>
+            <div class="top">
+              <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
+              <div>
+                <h1>Timesheet</h1>
+                <p class="sub">Rekap absensi seluruh pegawai</p>
+              </div>
+            </div>
+            <div class="pick">
+              <select id="selM" aria-label="Bulan"></select
+              ><select id="selY" aria-label="Tahun"></select>
+            </div>
+          </header>
+          <main>
+            <div class="stats" id="tsStats" style="margin-bottom: 18px"></div>
+            <section class="panel">
+              <h3>Rekap bulanan semua pegawai</h3>
+              <div class="scroll" id="tsRekap" style="max-height: none"></div>
+            </section>
+            <section class="panel">
+              <div class="top2" style="margin-bottom: 12px">
+                <h3 style="margin: 0">Detail harian</h3>
+                <label class="f"
+                  ><input type="date" id="tsTgl" aria-label="Pilih tanggal"
+                /></label>
+              </div>
+              <div class="scroll" id="tsHarian"></div>
+            </section>
+          </main>
+        </div>
+      </div>
+    </div>
+    <script src="../assets/js/auth.js"></script>
+    <script>
+      // KUNCI UTAMA: Wajib panggil fungsi ini di halaman HRIS
+      requireAuth(["HR", "Finance", "IT"]);
+    </script>
+    <script src="assets/js/payroll.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+    <script src="assets/js/hris.js"></script>
+    <script src="assets/js/timesheet.js"></script>
+  </body>
+</html>

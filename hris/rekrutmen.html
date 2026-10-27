@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Rekrutmen · HRIS WTX</title>
+    <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/hris.css" />
+    <style>
+      /* Rekrutmen — selaras tema neo-brutalist hris.css */
+      .rk-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      .rk-stat {
+        padding: 12px 14px;
+        border: 3px solid var(--ink);
+        border-radius: 16px;
+        box-shadow: 4px 4px 0 var(--ink);
+        background: #fff;
+      }
+      .rk-stat:nth-child(5n + 1) {
+        background: #e4ff9e;
+      }
+      .rk-stat:nth-child(5n + 2) {
+        background: #ffe27a;
+      }
+      .rk-stat:nth-child(5n + 3) {
+        background: var(--accbg);
+      }
+      .rk-stat:nth-child(5n + 4) {
+        background: #ffc2e4;
+      }
+      .rk-stat:nth-child(5n + 5) {
+        background: #b8f1f3;
+      }
+      .rk-stat small {
+        display: block;
+        margin-bottom: 2px;
+        color: var(--ink);
+        font-size: 12.5px;
+        font-weight: 700;
+      }
+      .rk-stat b {
+        font-size: 26px;
+        font-weight: 800;
+        line-height: 1.1;
+      }
+      .rk-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 14px;
+      }
+      .rk-toolbar .grp {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      .rk-toolbar .f select,
+      .rk-toolbar .f input {
+        font: inherit;
+        font-weight: 700;
+        color: var(--ink);
+        background: #fff;
+        border: 3px solid var(--ink);
+        border-radius: 12px;
+        padding: 7px 12px;
+        box-shadow: 3px 3px 0 var(--ink);
+      }
+      .rk-board {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(260px, 1fr);
+        gap: 14px;
+        overflow-x: auto;
+        padding: 2px 6px 14px 2px;
+      }
+      .rk-col {
+        border: 3px solid var(--ink);
+        border-radius: 16px;
+        padding: 10px;
+        min-height: 120px;
+        background: rgba(255, 255, 255, 0.6);
+      }
+      .rk-col:nth-child(5n + 1) {
+        background: #f3ffd0;
+      }
+      .rk-col:nth-child(5n + 2) {
+        background: #fff3c2;
+      }
+      .rk-col:nth-child(5n + 3) {
+        background: #dcf8fa;
+      }
+      .rk-col:nth-child(5n + 4) {
+        background: #ffe3f2;
+      }
+      .rk-col:nth-child(5n + 5) {
+        background: #e7ddff;
+      }
+      .rk-col h4 {
+        margin: 0 0 12px;
+        padding-bottom: 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 14px;
+        font-weight: 800;
+        border-bottom: 3px solid var(--ink);
+      }
+      .rk-card {
+        background: #fff;
+        border: 3px solid var(--ink);
+        border-radius: 14px;
+        padding: 10px 12px;
+        margin-bottom: 12px;
+        box-shadow: 3px 3px 0 var(--ink);
+      }
+      .rk-card .nm {
+        font-weight: 800;
+      }
+      .rk-card small {
+        color: var(--mut);
+      }
+      .rk-card .row {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-top: 8px;
+        padding: 0;
+        border: 0;
+        align-items: center;
+      }
+      .rk-card select {
+        flex: 1;
+        min-width: 0;
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--ink);
+        background: #fff;
+        border: 2.5px solid var(--ink);
+        border-radius: 10px;
+        padding: 4px 8px;
+        cursor: pointer;
+      }
+      .rk-mini {
+        font: inherit;
+        font-size: 12px;
+        font-weight: 800;
+        padding: 4px 10px;
+        border-radius: 10px;
+        border: 2.5px solid var(--ink);
+        background: #fff;
+        color: var(--ink);
+        box-shadow: 2px 2px 0 var(--ink);
+        cursor: pointer;
+        transition:
+          transform 0.1s,
+          box-shadow 0.1s;
+      }
+      .rk-mini:hover {
+        background: #ffd23f;
+        transform: translate(-1px, -1px);
+        box-shadow: 3px 3px 0 var(--ink);
+      }
+      .rk-mini:active {
+        transform: translate(2px, 2px);
+        box-shadow: 0 0 0 var(--ink);
+      }
+      .rk-empty {
+        color: var(--mut);
+        font-size: 13px;
+        font-weight: 700;
+        text-align: center;
+        padding: 12px 0;
+        border: 2px dashed var(--soft);
+        border-radius: 12px;
+      }
+      .rk-job {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+        padding: 10px 0;
+        border-bottom: 2px dashed var(--soft);
+      }
+      .rk-job:last-child {
+        border-bottom: 0;
+      }
+    </style>
+  </head>
+  <body data-page="rekrutmen" data-nav="rekrutmen" data-base="../">
+    <div class="app">
+      <aside class="side" id="side"></aside>
+      <div class="main" id="main">
+        <div class="wrap">
+          <header>
+            <div class="top">
+              <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
+              <div>
+                <h1>Rekrutmen</h1>
+                <p class="sub">Kelola lowongan dan proses seleksi pelamar</p>
+              </div>
+            </div>
+          </header>
+          <main>
+            <div id="rkDenied" class="panel" hidden>
+              <h3>Akses terbatas</h3>
+              <p class="meta">
+                Halaman Rekrutmen hanya bisa dibuka oleh tim HR.
+              </p>
+            </div>
+
+            <div id="rkApp">
+              <div class="rk-stats" id="rkStats"></div>
+
+              <section class="panel">
+                <h3>Tambah lowongan</h3>
+                <form class="form" id="fJob">
+                  <div class="f2">
+                    <label class="f"
+                      >Posisi
+                      <input
+                        type="text"
+                        name="posisi"
+                        required
+                        maxlength="80"
+                        placeholder="Contoh: Video Editor"
+                      />
+                    </label>
+                    <label class="f"
+                      >Divisi
+                      <select name="divisi">
+                        <option>HR</option>
+                        <option>Creative</option>
+                        <option>Business Development</option>
+                        <option>Finance</option>
+                        <option>IT</option>
+                        <option>Operasional</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="f2">
+                    <label class="f"
+                      >Tipe
+                      <select name="tipe">
+                        <option>Full-time</option>
+                        <option>Part-time</option>
+                        <option>Magang</option>
+                        <option>Kontrak</option>
+                      </select>
+                    </label>
+                    <label class="f"
+                      >Kuota
+                      <input
+                        type="number"
+                        name="kuota"
+                        min="1"
+                        max="99"
+                        value="1"
+                        required
+                      />
+                    </label>
+                  </div>
+                  <label class="f"
+                    >Deskripsi singkat (opsional)
+                    <textarea
+                      name="desk"
+                      maxlength="400"
+                      placeholder="Tugas utama dan kualifikasi…"
+                    ></textarea>
+                  </label>
+                  <div>
+                    <button class="btn p big" type="submit">
+                      Buka lowongan
+                    </button>
+                  </div>
+                </form>
+              </section>
+
+              <section class="panel">
+                <h3>Daftar lowongan</h3>
+                <div id="daftarJob"></div>
+              </section>
+
+              <section class="panel">
+                <h3>Tambah pelamar</h3>
+                <form class="form" id="fPel">
+                  <div class="f2">
+                    <label class="f"
+                      >Nama pelamar
+                      <input
+                        type="text"
+                        name="nama"
+                        required
+                        maxlength="80"
+                        placeholder="Nama lengkap"
+                      />
+                    </label>
+                    <label class="f"
+                      >Lowongan
+                      <select name="job" required></select>
+                    </label>
+                  </div>
+                  <div class="f2">
+                    <label class="f"
+                      >Email / No. HP
+                      <input
+                        type="text"
+                        name="kontak"
+                        required
+                        maxlength="80"
+                        placeholder="nama@email.com / 08xxxxxxxxxx"
+                      />
+                    </label>
+                    <label class="f"
+                      >Tanggal melamar
+                      <input type="date" name="tgl" required />
+                    </label>
+                  </div>
+                  <label class="f"
+                    >Tautan CV / portofolio (opsional)
+                    <input type="url" name="cv" placeholder="https://…" />
+                  </label>
+                  <label class="f"
+                    >Catatan (opsional)
+                    <textarea
+                      name="cat"
+                      maxlength="300"
+                      placeholder="Kesan awal, pengalaman, dll."
+                    ></textarea>
+                  </label>
+                  <div>
+                    <button class="btn p big" type="submit">
+                      Tambah pelamar
+                    </button>
+                  </div>
+                </form>
+                <div class="msg" id="fMsg" aria-live="polite"></div>
+              </section>
+
+              <section class="panel">
+                <div class="rk-toolbar">
+                  <h3 style="margin: 0">Pipeline pelamar</h3>
+                  <div class="grp">
+                    <label class="f"
+                      ><select id="fltJob" aria-label="Filter lowongan"></select
+                    ></label>
+                    <label class="f"
+                      ><input
+                        type="search"
+                        id="fltCari"
+                        placeholder="Cari nama pelamar…"
+                        aria-label="Cari pelamar"
+                    /></label>
+                  </div>
+                </div>
+                <div class="rk-board" id="board"></div>
+              </section>
+            </div>
+          </main>
+        </div>
+      </div>
+    </div>
+    <script src="../assets/js/auth.js"></script>
+    <script>
+      // KUNCI UTAMA: Wajib panggil fungsi ini di halaman HRIS
+      requireAuth(["HR", "IT"]);
+    </script>
+    <script src="assets/js/payroll.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+    <script src="assets/js/hris.js"></script>
+    <script src="assets/js/rekrutmen.js"></script>
+  </body>
+</html>

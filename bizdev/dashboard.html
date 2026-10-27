@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Dashboard · WTX Business Development</title>
+    <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <!-- styles.css milik Business Development (sudah digabung dengan bd.css) -->
+    <link rel="stylesheet" href="assets/css/bizdev.css" />
+  </head>
+  <body class="bd" data-page="dashboard" data-nav="dashboard" data-base="../">
+    <div class="app">
+      <aside class="side" id="side"></aside>
+      <div class="main" id="main">
+        <div class="wrap">
+          <header>
+            <div class="top">
+              <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
+              <div>
+                <h1>Dashboard</h1>
+                <p class="sub" id="sub">
+                  Ringkasan pipeline klien dan jadwal meeting
+                </p>
+              </div>
+            </div>
+          </header>
+          <main>
+            <div class="stats" id="stats" style="margin-bottom: 18px"></div>
+
+            <div class="cols">
+              <div>
+                <section class="panel">
+                  <h3>Follow-up terdekat</h3>
+                  <div id="followup"></div>
+                </section>
+                <section class="panel">
+                  <h3>Funnel pipeline</h3>
+                  <div id="funnel"></div>
+                </section>
+                <section class="panel">
+                  <h3>Klien dengan proyek di Creative</h3>
+                  <div id="klienKreatif"></div>
+                </section>
+              </div>
+              <div>
+                <section class="panel">
+                  <h3>Meeting berikutnya</h3>
+                  <div id="meetNext"></div>
+                </section>
+                <section class="panel">
+                  <h3>Prospek saya</h3>
+                  <div id="saya"></div>
+                </section>
+                <section class="panel">
+                  <h3>Kehadiran tim BD <small id="hadirNote"></small></h3>
+                  <div id="hadirHariIni"></div>
+                </section>
+                <section class="panel">
+                  <h3>Tim BD bulan ini</h3>
+                  <div id="timBd"></div>
+                </section>
+                <section class="panel">
+                  <h3>Cuti &amp; izin tim BD</h3>
+                  <div id="cutiBd"></div>
+                </section>
+              </div>
+            </div>
+          </main>
+        </div>
+      </div>
+    </div>
+    <!-- Urutan sama dengan HRIS: auth -> payroll -> sidebar -> hris -> helper BD -> halaman -->
+    <script src="../assets/js/auth.js"></script>
+    <script>
+      requireAuth(["BizDev", "IT"]);
+    </script>
+    <script src="../hris/assets/js/payroll.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+    <script src="../hris/assets/js/hris.js"></script>
+    <script src="assets/js/bd-data.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script src="assets/js/dashboard.js"></script>
+  </body>
+</html>

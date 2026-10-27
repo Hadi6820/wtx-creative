@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Kas & Bank · Finance WTX</title>
+    <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/finance.css" />
+  </head>
+  <body data-page="kasbank" data-base="../">
+    <div class="app">
+      <aside class="side" id="side"></aside>
+      <div class="main fx-page" id="main">
+        <div class="top">
+          <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
+          <div class="fx-head" style="flex: 1">
+            <div>
+              <h1>Kas &amp; Bank</h1>
+              <div class="meta" id="sub">Saldo, mutasi, dan rekonsiliasi</div>
+            </div>
+            <div class="acts">
+              <button class="fx-btn" id="btnCsv" type="button">
+                Unduh CSV
+              </button>
+              <button class="fx-btn p" id="btnBaru" type="button">
+                + Catat transaksi
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="fx-tools">
+          <select class="fx-in" id="selM" aria-label="Bulan"></select>
+          <select class="fx-in" id="selY" aria-label="Tahun"></select>
+          <div class="tabs" id="tabs"></div>
+        </div>
+
+        <section class="stats" id="stats"></section>
+
+        <section class="panel">
+          <h3>Rekonsiliasi</h3>
+          <div id="rekon"></div>
+        </section>
+
+        <section class="panel">
+          <h3>Mutasi rekening</h3>
+          <div class="meta" id="mutN" style="margin: -8px 0 8px"></div>
+          <div id="mutasi"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Form transaksi kas & bank -->
+    <dialog id="dlgForm" class="fx-dlg">
+      <form id="frm" autocomplete="off">
+        <h3>Catat transaksi kas &amp; bank</h3>
+        <div class="meta">
+          Pembayaran utang/piutang, anggaran, reimbursement, dan gaji sudah
+          otomatis masuk. Di sini hanya untuk transaksi lain.
+        </div>
+        <div class="fx-grid">
+          <label class="fx-f w"
+            >Jenis
+            <select class="fx-in" id="kJenis"></select>
+          </label>
+          <label class="fx-f" id="lblRek"
+            >Rekening
+            <select class="fx-in" id="kRek"></select>
+          </label>
+          <label class="fx-f" id="lblKe"
+            >Ke rekening
+            <select class="fx-in" id="kKe"></select>
+          </label>
+          <label class="fx-f"
+            >Tanggal
+            <input class="fx-in" id="kTgl" type="date" required />
+          </label>
+          <label class="fx-f"
+            >Jumlah (Rp)
+            <input
+              class="fx-in"
+              id="kJumlah"
+              type="number"
+              min="1"
+              step="1"
+              required
+            />
+          </label>
+          <label class="fx-f w"
+            >Keterangan (opsional)
+            <input class="fx-in" id="kKet" maxlength="90" />
+          </label>
+        </div>
+        <div class="fx-err" id="frmErr" aria-live="polite"></div>
+        <div class="fx-acts">
+          <button class="fx-btn" type="button" id="frmBatal">Batal</button>
+          <button class="fx-btn p" type="submit">Simpan</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="../hris/assets/js/payroll.js"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script>
+      // KUNCI UTAMA: Wajib panggil fungsi ini di halaman Finance
+      requireAuth(["Finance", "IT"]);
+    </script>
+    <script src="assets/js/sidebar.js"></script>
+    <script src="../hris/assets/js/hris.js"></script>
+    <script src="../bizdev/assets/js/bd-data.js"></script>
+    <script src="assets/js/keuangan-data.js"></script>
+    <script src="assets/js/kas-bank.js"></script>
+  </body>
+</html>

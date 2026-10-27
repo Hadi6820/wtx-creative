@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Jadwal meeting · WTX Business Development</title>
+    <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/bizdev.css" />
+  </head>
+  <body class="bd" data-page="meeting" data-nav="meeting" data-base="../">
+    <div class="app">
+      <aside class="side" id="side"></aside>
+      <div class="main" id="main">
+        <div class="wrap">
+          <header>
+            <div class="top">
+              <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
+              <div>
+                <h1>Jadwal meeting</h1>
+                <p class="sub" id="sub">
+                  Agenda meeting klien dan kalender bulanan
+                </p>
+              </div>
+            </div>
+            <div class="act">
+              <button class="btn p" id="btnBaru" type="button">
+                + Jadwalkan meeting
+              </button>
+            </div>
+          </header>
+          <main>
+            <div class="info" id="info" role="status" hidden></div>
+            <div class="stats" id="stats" style="margin-bottom: 18px"></div>
+            <div class="cols">
+              <div>
+                <section class="panel">
+                  <div class="top2"><h3 id="agTitle">Agenda</h3></div>
+                  <div class="tabs" id="tabs"></div>
+                  <div id="agenda"></div>
+                </section>
+              </div>
+              <div>
+                <section class="panel">
+                  <div class="calh">
+                    <button
+                      class="btn s"
+                      id="prevM"
+                      type="button"
+                      aria-label="Bulan sebelumnya"
+                    >
+                      ‹
+                    </button>
+                    <b id="calTitle"></b>
+                    <button
+                      class="btn s"
+                      id="nextM"
+                      type="button"
+                      aria-label="Bulan berikutnya"
+                    >
+                      ›
+                    </button>
+                  </div>
+                  <div class="cal" id="cal"></div>
+                  <p class="meta" style="margin: 10px 0 0">
+                    Klik tanggal untuk menyaring agenda.
+                  </p>
+                </section>
+              </div>
+            </div>
+          </main>
+        </div>
+      </div>
+    </div>
+    <dialog id="dlgDet" class="wide">
+      <div class="dbox" id="detBox"></div>
+    </dialog>
+    <dialog id="dlgForm">
+      <form class="dbox form" id="frm" autocomplete="off">
+        <h3 id="frmTitle">Jadwalkan meeting</h3>
+        <label class="f"
+          >Judul
+          <input
+            id="fJudul"
+            maxlength="100"
+            required
+            placeholder="Mis. Presentasi proposal"
+          />
+        </label>
+        <label class="f"
+          >Klien
+          <input
+            id="fKlien"
+            list="dlKlien"
+            maxlength="60"
+            required
+            placeholder="Nama klien"
+          />
+          <datalist id="dlKlien"></datalist>
+        </label>
+        <div class="f2">
+          <label class="f"
+            >Tanggal
+            <input id="fTgl" type="date" required />
+          </label>
+          <label class="f"
+            >Tempat
+            <input
+              id="fTempat"
+              maxlength="80"
+              placeholder="Kantor klien / Google Meet"
+            />
+          </label>
+        </div>
+        <div class="f2">
+          <label class="f"
+            >Mulai
+            <input id="fMulai" type="time" required />
+          </label>
+          <label class="f"
+            >Selesai
+            <input id="fSelesai" type="time" required />
+          </label>
+        </div>
+        <label class="f"
+          >PIC
+          <select id="fPicForm"></select>
+        </label>
+        <label class="f"
+          >Catatan / hasil meeting
+          <textarea id="fCatatan" maxlength="400"></textarea>
+        </label>
+        <div class="msg err" id="frmErr" aria-live="polite"></div>
+        <div class="acts">
+          <button class="btn" id="frmBatal" type="button">Batal</button>
+          <button class="btn p" type="submit">Simpan</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="../assets/js/auth.js"></script>
+    <script>
+      requireAuth(["BizDev", "IT"]);
+    </script>
+    <script src="../hris/assets/js/payroll.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+    <script src="../hris/assets/js/hris.js"></script>
+    <script src="assets/js/bd-data.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script src="assets/js/meeting.js"></script>
+  </body>
+</html>

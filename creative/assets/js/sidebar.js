@@ -1,0 +1,117 @@
+// Sidebar Team Creative — TERPISAH dari sidebar HRIS (hris/assets/js/sidebar.js).
+// Syarat: auth.js dan hris/assets/js/payroll.js dimuat lebih dulu (memakai EMP, inisial, $).
+// <body class="creative" data-nav="<key menu aktif>" data-base="../"> — path menu relatif terhadap root proyek.
+
+// Karyawan yang login: cocokkan akun dari auth.js ke EMP lewat NIK, lalu nama. Jika tidak ketemu -> Creative Director.
+const _u = typeof getCurrentUser === "function" ? getCurrentUser() : null;
+const _nama = (x) =>
+  String(x || "")
+    .trim()
+    .toLowerCase();
+const ME = (
+  EMP.find((e) => _u && _u.nik && e.nik === _u.nik) ||
+  EMP.find((e) => _u && _nama(e.nama) === _nama(_u.name || _u.nama)) ||
+  EMP.find((e) => e.jabatan === "Creative Director") ||
+  EMP[0]
+).id;
+
+// [key, label, path, ikon] — tambah halaman baru cukup dengan menambah satu baris di sini
+const NAV = [
+  ["dashboard", "Dashboard", "creative/dashboard.html", "grid"],
+  ["proyek", "Proyek", "creative/project.html", "board"],
+  ["shooting", "Shooting", "creative/shooting.html", "camera"],
+  ["anggaran", "Anggaran", "creative/anggaran.html", "budget"],
+  ["tim", "Tim Kreatif", "creative/team.html", "users"],
+  // Nilai 'true' agar diberikan class "pisah"
+  ["hris", "Portal HRIS", "hris/dashboard.html", "hris", true],
+  ["finance", "Portal Finance", "finance/dashboard.html", "finance"],
+  ["bizdev", "Portal BizDev", "bizdev/dashboard.html", "bizdev"],
+  // Nilai 'true' agar diberikan class "pisah"
+  ["portal", "Portal Pegawai", "../portal.html", "portal", true],
+  // ["logout", "Logout", "#", "logout", true],
+];
+const ICON = {
+  grid: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  board:
+    '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/>',
+  camera:
+    '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13" r="3.5"/>',
+  budget:
+    '<path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',
+  users:
+    '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.5c2 .7 3.5 2.6 3.5 5.5"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  // TAMBAHAN: Ikon untuk Portal HRIS, Finance, Creative, BizDev, dan Logout
+  portal:
+    '<path d="M16.5 12V9a1 1 0 011-1h1a1 1 0 001-1V5a1 1 0 00-1-1h-13a1 1 0 00-1 1v2a1 1 0 001 1h1a1 1 0 011 1v3"/><path d="M19.38 19c1.076-1.815 1.636-4.89 1.628-6.008a1 1 0 00-1-.992H3.984a1 1 0 00-1 .984c-.03 1.86.97 5.621 2.826 7.776"/><path d="M2 20c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1s1.2 1 2.5 1c2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>',
+  hris: `<path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/>`, // Ikon people
+  finance:
+    '<path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M16.7 8a3 3 0 0 0 -2.7 -2h-4a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6h-4a3 3 0 0 1 -2.7 -2" /><path d="M12 3v3m0 12v3" />', // Ikon currency-dollar
+  creative:
+    '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13" r="3.5"/>', // Ikon kameras
+  bizdev: `<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>`, // Ikon bintang
+  logout:
+    '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+};
+const svg = (k) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
+
+function renderSidebar() {
+  const d = document.body.dataset,
+    base = d.base || "",
+    nama = _u?.name || _u?.nama || EMP.find((e) => e.id === ME).nama,
+    sub = Array.isArray(_u?.status)
+      ? _u.status.join(", ")
+      : _u?.jabatan || _u?.role || EMP.find((e) => e.id === ME).jabatan;
+  $("#side").innerHTML = `
+    <div class="brand">
+      <span class="logo">${svg("camera")}</span>
+      Creative WTX
+    </div>
+
+    <nav class="nav">
+      ${NAV.map(([k, l, h, ic, pisah]) =>
+        k === "logout"
+          ? `
+            <a
+              href="#"
+              onclick="logout(); return false;"
+              class="nav-logout${pisah ? " pisah" : ""}"
+            >
+              ${svg(ic)}
+              <span>${l}</span>
+            </a>
+          `
+          : `
+            <a
+              href="${base + h}"
+              ${k === d.nav ? 'aria-current="page"' : ""}
+              ${pisah ? 'class="pisah"' : ""}
+            >
+              ${svg(ic)}
+              <span>${l}</span>
+            </a>
+          `,
+      ).join("")}
+    </nav>
+
+    <div class="me">
+      <span class="av">${inisial(nama)}</span>
+
+      <span>
+        <b>${nama}</b>
+        <small>${sub}</small>
+      </span>
+    </div>
+  `;
+
+  $("#menuBtn").innerHTML = svg("menu");
+}
+
+// Mobile: tombol menu membuka/menutup sidebar, klik di luar sidebar menutupnya
+document.addEventListener("click", (ev) => {
+  const side = $("#side");
+  if (ev.target.closest("#menuBtn")) side.classList.toggle("open");
+  else if (!ev.target.closest("#side")) side.classList.remove("open");
+});
+renderSidebar();

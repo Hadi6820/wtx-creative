@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Audit Payroll - Finance WTX</title>
+    <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Memanggil CSS utama dari sistem -->
+    <link rel="stylesheet" href="assets/css/finance.css" />
+  </head>
+
+  <body data-page="kalkulator" data-nav="kalkulator" data-base="../">
+    <div class="app">
+      <!-- Sidebar akan di-render di sini oleh sidebar.js -->
+      <aside class="side" id="side"></aside>
+
+      <div class="main" id="main">
+        <div class="wrap narrow">
+          <header>
+            <div class="top">
+              <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
+              <div>
+                <h1>Audit Perhitungan</h1>
+                <p class="sub">
+                  Validasi manual perhitungan slip gaji karyawan
+                </p>
+              </div>
+            </div>
+          </header>
+
+          <main>
+            <!-- Panel Data Pegawai -->
+            <section class="panel">
+              <h3>Data Pegawai</h3>
+              <div class="form">
+                <div class="f">
+                  <label>Pilih Pegawai</label>
+                  <select id="pegawai" onchange="pilihPegawai()">
+                    <option value="">-- Pilih Pegawai --</option>
+                  </select>
+                </div>
+
+                <div class="f2">
+                  <div class="f">
+                    <label>Gaji Pokok (Rp)</label>
+                    <input type="number" id="pokok" value="0" />
+                  </div>
+                  <div class="f">
+                    <label>Tunjangan Pokok (10% x Gaji Pokok)</label>
+                    <input type="number" id="tunj" value="0" />
+                  </div>
+                </div>
+
+                <div class="f2">
+                  <div class="f">
+                    <label>Kategori Jabatan</label>
+                    <select id="jabatan">
+                      <option value="none">Tidak Keduanya</option>
+                      <option value="tunjangan">
+                        Dapat Tunj. Jabatan (10%)
+                      </option>
+                      <option value="bonus">Dapat Bonus Target (5%)</option>
+                    </select>
+                  </div>
+                  <div class="f">
+                    <label>Target Pekerjaan</label>
+                    <select id="target">
+                      <option value="tidak">Tidak Tercapai</option>
+                      <option value="ya">Tercapai (Dapat Bonus)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Panel Data Kehadiran -->
+            <section class="panel" style="background: #e4ff9e">
+              <h3>Data Kehadiran</h3>
+              <div class="form">
+                <div class="f2">
+                  <div class="f">
+                    <label>Hari Hadir</label>
+                    <input type="number" id="hadir" value="20" />
+                  </div>
+                  <div class="f">
+                    <label>Hari Alpa</label>
+                    <input type="number" id="alpa" value="0" />
+                  </div>
+                </div>
+                <div class="f2">
+                  <div class="f">
+                    <label>Terlambat (kali)</label>
+                    <input type="number" id="telat" value="0" />
+                  </div>
+                  <div class="f">
+                    <label>Total Lembur (jam)</label>
+                    <input type="number" id="lembur" value="0" />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Tombol Hitung -->
+            <div class="act" style="margin-bottom: 24px">
+              <button
+                class="btn p big"
+                style="width: 100%; justify-content: center; font-size: 16px"
+                onclick="hitungManual()"
+              >
+                Hitung Rincian Gaji
+              </button>
+            </div>
+
+            <!-- Panel Hasil -->
+            <section class="panel" id="output" style="display: none">
+              <h3>Hasil Audit Perhitungan</h3>
+              <div class="sl" id="rincian" style="padding: 0"></div>
+            </section>
+          </main>
+        </div>
+      </div>
+    </div>
+
+    <!-- Memanggil Script dari Sistem (Pastikan urutan ini benar seperti di file lain) -->
+    <script src="../assets/js/auth.js"></script>
+    <script>
+      // KUNCI UTAMA: Wajib panggil fungsi ini di halaman Finance
+      requireAuth(["Head of HR", "Finance", "IT"]);
+    </script>
+    <script src="../hris/assets/js/payroll.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+    <script src="../hris/assets/js/hris.js"></script>
+
+    <!-- Script Logika Kalkulator -->
+    <script>
+      // Saat halaman selesai dimuat, ambil data EMP dari payroll.js untuk mengisi dropdown
+      document.addEventListener("DOMContentLoaded", () => {
+        const selectPegawai = document.getElementById("pegawai");
+        // EMP sudah ada karena kita memanggil assets/js/payroll.js
+        EMP.forEach((e) => {
+          const opt = document.createElement("option");
+          opt.value = e.id;
+          opt.textContent = `${e.nama} — ${e.jabatan}`;
+          selectPegawai.appendChild(opt);
+        });
+      });
+
+      // Auto-fill form saat dropdown dipilih (menggunakan JABATAN_TUNJANGAN dan JABATAN_BONUS dari payroll.js)
+      function pilihPegawai() {
+        const id = Number(document.getElementById("pegawai").value);
+        if (!id) return;
+
+        const e = EMP.find((x) => x.id === id);
+        if (!e) return;
+
+        document.getElementById("pokok").value = e.pokok;
+        document.getElementById("tunj").value = e.tunj;
+
+        let kategori = "none";
+        if (JABATAN_TUNJANGAN.includes(e.jabatan)) kategori = "tunjangan";
+        else if (JABATAN_BONUS.includes(e.jabatan)) kategori = "bonus";
+
+        document.getElementById("jabatan").value = kategori;
+        document.getElementById("target").value = "tidak";
+      }
+
+      // Hitung manual
+      function hitungManual() {
+        const pokok = Number(document.getElementById("pokok").value) || 0;
+        const tunj = Number(document.getElementById("tunj").value) || 0;
+        const jabatan = document.getElementById("jabatan").value;
+        const target = document.getElementById("target").value;
+
+        const hadir = Number(document.getElementById("hadir").value) || 0;
+        const alpa = Number(document.getElementById("alpa").value) || 0;
+        const telat = Number(document.getElementById("telat").value) || 0;
+        const jamLembur = Number(document.getElementById("lembur").value) || 0;
+
+        // Proses perhitungan sesuai aturan payroll
+        const tunjJabatan =
+          jabatan === "tunjangan" ? Math.round(pokok * 0.1) : 0;
+        const bonus =
+          jabatan === "bonus" && target === "ya" ? Math.round(pokok * 0.05) : 0;
+        // TRANSPORT_PER_HARI sudah ada dari payroll.js, tapi kalau mau hardcode 20000 juga bisa
+        const transport =
+          hadir *
+          (typeof TRANSPORT_PER_HARI !== "undefined"
+            ? TRANSPORT_PER_HARI
+            : 20000);
+        const upahLembur = jamLembur * Math.round((pokok / 173) * 1.5);
+
+        const potTelat = telat * 25000;
+        const potAlpa = alpa * Math.round(pokok / 22);
+
+        const pph21 = pokok > 4500000 ? Math.round(pokok * 0.05) : 0;
+        const bpjskes = Math.round(pokok * 0.02);
+        const bpjstk = Math.round(pokok * 0.02);
+
+        const bruto =
+          pokok + tunj + tunjJabatan + bonus + transport + upahLembur;
+        const potongan = potTelat + potAlpa + pph21 + bpjskes + bpjstk;
+        const bersih = bruto - potongan;
+
+        // Tampilkan hasil (Fungsi rp() juga sudah otomatis ada dari bawaan payroll.js)
+        let html = `
+          <div class="row"><span>Gaji pokok</span><span>${rp(pokok)}</span></div>
+          <div class="row"><span>Tunjangan Pokok</span><span>${rp(tunj)}</span></div>
+        `;
+        if (tunjJabatan > 0)
+          html += `<div class="row"><span>Tunjangan jabatan (10%)</span><span>${rp(tunjJabatan)}</span></div>`;
+        if (bonus > 0)
+          html += `<div class="row"><span>Bonus target kerja (5%)</span><span>${rp(bonus)}</span></div>`;
+
+        html += `
+          <div class="row"><span>Uang transport (${hadir} × ${rp(20000)})</span><span>${rp(transport)}</span></div>
+          <div class="row"><span>Lembur (${jamLembur} jam)</span><span>${rp(upahLembur)}</span></div>
+          <hr style="margin: 10px 0; border: none; border-top: 2px dashed var(--ink);">
+          
+          <div class="row"><span>Potongan terlambat (${telat}×)</span><span style="color:var(--bad)">−${rp(potTelat)}</span></div>
+          <div class="row"><span>Potongan alpa (${alpa} hari)</span><span style="color:var(--bad)">−${rp(potAlpa)}</span></div>
+          <div class="row"><span>PPh 21 (${pokok > 4500000 ? "5%" : "0%"})</span><span style="color:var(--bad)">−${rp(pph21)}</span></div>
+          <div class="row"><span>BPJS Kesehatan (2%)</span><span style="color:var(--bad)">−${rp(bpjskes)}</span></div>
+          <div class="row"><span>BPJS Tenaga Kerja (2%)</span><span style="color:var(--bad)">−${rp(bpjstk)}</span></div>
+          <hr style="margin: 10px 0; border: none; border-top: 2px dashed var(--ink);">
+          
+          <div class="row tot" style="margin-top: 14px;"><span>Gaji bersih</span><span>${rp(bersih)}</span></div>
+        `;
+
+        document.getElementById("rincian").innerHTML = html;
+        document.getElementById("output").style.display = "block";
+      }
+    </script>
+  </body>
+</html>

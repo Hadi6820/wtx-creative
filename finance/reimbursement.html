@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Reimbursement · Finance WTX</title>
+    <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/finance.css" />
+  </head>
+  <body data-page="reimburse" data-base="../">
+    <div class="app">
+      <aside class="side" id="side"></aside>
+      <div class="main fx-page" id="main">
+        <div class="top">
+          <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
+          <div class="fx-head" style="flex: 1">
+            <div>
+              <h1>Reimbursement</h1>
+              <div class="meta" id="sub">
+                Periksa, setujui, dan bayar klaim biaya pegawai
+              </div>
+            </div>
+            <div class="acts">
+              <button class="fx-btn p" id="btnCsv" type="button">
+                Unduh CSV
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="fx-tools">
+          <select class="fx-in" id="selM" aria-label="Bulan"></select>
+          <select class="fx-in" id="selY" aria-label="Tahun"></select>
+          <input
+            class="fx-in"
+            id="cari"
+            type="search"
+            placeholder="Cari pegawai / keterangan / no. klaim"
+            aria-label="Cari"
+            style="flex: 1; min-width: 200px"
+          />
+          <div class="tabs" id="tabs"></div>
+        </div>
+
+        <section class="stats" id="stats"></section>
+
+        <div class="cols">
+          <section class="panel">
+            <h3>Daftar klaim</h3>
+            <div class="meta" id="listN" style="margin: -8px 0 8px"></div>
+            <div id="list" class="fx-scroll"></div>
+          </section>
+          <div>
+            <section class="panel">
+              <h3>Per kategori</h3>
+              <div class="meta" style="margin: -8px 0 6px">
+                Klaim yang tidak ditolak
+              </div>
+              <div id="perKat" class="fx-scroll s"></div>
+            </section>
+            <section class="panel">
+              <h3>Klaim terbesar per pegawai</h3>
+              <div id="perPeg"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detail klaim -->
+    <dialog id="dlgDet" class="fx-dlg">
+      <div id="detBox"></div>
+    </dialog>
+
+    <script src="../hris/assets/js/payroll.js"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script>
+      // KUNCI UTAMA: Wajib panggil fungsi ini di halaman Finance
+      requireAuth(["Finance", "IT"]);
+    </script>
+    <script src="assets/js/sidebar.js"></script>
+    <script src="../hris/assets/js/hris.js"></script>
+    <script src="../bizdev/assets/js/bd-data.js"></script>
+    <script src="assets/js/keuangan-data.js"></script>
+    <script src="assets/js/reimbursement.js"></script>
+  </body>
+</html>
