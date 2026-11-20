@@ -484,17 +484,23 @@ const TUGAS = {
     "Cek budget produksi",
     "Survey lokasi",
   ],
-  "Finance Dept": [
-    "Rekap invoice",
+  "Head of Finance": [
+    "Review laporan keuangan",
+    "Approval anggaran",
     "Rekonsiliasi kas",
     "Proses penggajian",
-    "Laporan keuangan",
   ],
-  "HR Dept & IT Support": [
-    "Rekap absensi",
-    "Support IT & jaringan",
+  Finance: [
+    "Rekap invoice",
+    "Catat jurnal harian",
+    "Cek utang & piutang",
+    "Siapkan slip gaji",
+  ],
+  "Head of HR & IT Support": [
+    "Review absensi tim",
     "Maintenance sistem HRIS",
-    "Proses cuti & izin",
+    "Support IT & jaringan",
+    "Evaluasi cuti & izin",
   ],
   "HR Admin": [
     "Administrasi pegawai",
@@ -502,11 +508,17 @@ const TUGAS = {
     "Arsip dokumen",
     "Proses cuti & izin",
   ],
-  "Business Development": [
+  "Business Development Manager": [
     "Prospek klien baru",
     "Meeting klien",
     "Susun proposal",
     "Follow-up penawaran",
+  ],
+  "Lead Photographer": [
+    "Briefing shot list",
+    "Shooting produk",
+    "Foto event",
+    "Review hasil foto tim",
   ],
   Photographer: [
     "Shooting produk",
@@ -514,15 +526,57 @@ const TUGAS = {
     "Sesi foto outdoor",
     "Seleksi foto",
   ],
+  "Lead Videographer": [
+    "Briefing storyboard",
+    "Shooting video",
+    "Liputan event",
+    "Review footage tim",
+  ],
   Videographer: [
     "Shooting video",
     "Liputan event",
     "Ambil b-roll",
     "Review footage",
   ],
-  Editor: ["Edit video", "Color grading", "Sound design", "Revisi klien"],
+  "Lead Post-Production": [
+    "Review hasil edit",
+    "Koordinasi tim editor",
+    "Color grading final",
+    "Revisi klien",
+  ],
+  "Editor Photo": [
+    "Retouching foto",
+    "Color correction foto",
+    "Seleksi & culling foto",
+    "Revisi klien",
+  ],
+  "Editor Video": [
+    "Edit video",
+    "Color grading",
+    "Sound design",
+    "Revisi klien",
+  ],
 };
 const UMUM = ["Tugas harian", "Koordinasi tim", "Administrasi"];
+
+// Cari daftar tugas sesuai jabatan: cocok persis dulu, lalu cadangan berdasarkan kata kunci.
+function daftarTugas(jabatan) {
+  if (TUGAS[jabatan]) return TUGAS[jabatan];
+  const j = String(jabatan || "").toLowerCase();
+  const kunci = [
+    ["photo", "Photographer"],
+    ["video", "Videographer"],
+    ["edit", "Editor Video"],
+    ["post-production", "Lead Post-Production"],
+    ["finance", "Finance"],
+    ["hr", "HR Admin"],
+    ["business", "Business Development Manager"],
+    ["creative", "Creative Director"],
+    ["production", "Production Manager"],
+  ];
+  const k = kunci.find(([kata]) => j.includes(kata));
+  return k ? TUGAS[k[1]] : UMUM;
+}
 
 function tugas(e, d) {
   if (d.getDay() === 0 || d.getDay() === 6) return null; // akhir pekan libur
@@ -532,7 +586,7 @@ function tugas(e, d) {
       (d.getMonth() + 1) * 100 +
       d.getDate(),
   );
-  const p = TUGAS[e.jabatan] || UMUM;
+  const p = daftarTugas(e.jabatan);
   return p[Math.floor(r() * p.length)];
 }
 
