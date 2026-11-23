@@ -1,11 +1,11 @@
-// Halaman Utang & Piutang: tagihan vendor (utang) dan invoice pelanggan (piutang), lengkap dengan pembayaran.
+// Halaman Utang & Piutang: tagihan tetap/vendor (utang) dan invoice pelanggan (piutang), lengkap dengan pembayaran.
 // Urutan script: payroll.js, auth.js, sidebar.js, hris.js, bd-data.js, keuangan-data.js, jurnal.js (opsional), utang-piutang.js
 // Memakai dari file lain: ME, TODAY, rp(), fmtD(), $() (payroll.js/sidebar.js) · store, esc(), tglKey(), parseTgl(), EMP (hris.js/payroll.js)
 // Data disimpan di localStorage lewat store (kunci "hris_utangpiutang"). Ganti isi simpan() jika nanti pakai backend (GAS/Sheets).
 //   PIUTANG : invoice pelanggan. Dibuat lewat tombol "+ Buat invoice" (rincian baris, PPN 11% opsional, bisa dicetak), atau otomatis
 //             per termin (DP + pelunasan) dari deal "Menang" di pipeline BD (bd-data.js). Pembayaran dicatat di halaman ini.
-//   UTANG   : tagihan vendor, bisa ditautkan ke proyek klien untuk menghitung biaya & margin kas per proyek.
-//   DATA    : tidak ada data statis. Invoice, tagihan vendor, dan pembayarannya dibuat acak per bulan sejak Januari oleh keuangan-data.js.
+//   UTANG   : tagihan tetap (listrik, air, internet) dan tagihan lain yang dicatat manual. Biaya proyek diambil dari anggaran divisi, bukan dari tagihan vendor.
+//   DATA    : tidak ada data statis. Invoice, tagihan tetap, dan pembayarannya dibuat acak per bulan sejak Januari oleh keuangan-data.js.
 (() => {
   // ---------- Pengaturan (ubah di sini) ----------
   const KEY = "utangpiutang";
@@ -71,7 +71,11 @@
   // ---------- Data ----------
   // db = { items: [{id, tipe:"utang"|"piutang", pihak, no, tgl, tempo, jumlah, ket, oleh, bayar:[{id, tgl, jumlah, metode, cat, oleh}]}] }
   let db = store.get(KEY, null);
-  const simpan = () => store.set(KEY, db);
+  // Setiap simpan: status proyek BD ikut diselaraskan (DP min 50% terbayar -> proyek berjalan)
+  const simpan = () => {
+    store.set(KEY, db);
+    if (BDX && BDX.sinkronProyek) BDX.sinkronProyek();
+  };
 
   const dibayar = (it) => it.bayar.reduce((a, b) => a + b.jumlah, 0);
   const sisa = (it) => Math.max(0, it.jumlah - dibayar(it));
@@ -99,7 +103,7 @@
 
   // Data dibuat otomatis oleh keuangan-data.js (seed acak dari Januari). db kosong jika modul itu belum dimuat.
   if (!db || !Array.isArray(db.items))
-    db = { ver: 5, items: [], abaikan: [], simBulan: [] };
+    db = { ver: 6, items: [], abaikan: [], simBulan: [] };
   if (!Array.isArray(db.abaikan)) db.abaikan = []; // termin yang sengaja dihapus: tidak dibuat ulang
   simpan();
 
@@ -268,17 +272,15 @@
         termin: db.items.filter(
           (i) => i.tipe === "piutang" && i.dealId === d.id,
         ),
-        vendor: db.items.filter(
-          (i) => i.tipe === "utang" && i.proyekId === d.id,
-        ),
+        // biaya proyek = pemakaian anggaran divisi (mis. sewa area shooting luar), bukan tagihan vendor
+        ang: BDX.anggaranProyek(d.id),
       }))
       .filter((r) => r.termin.length)
       .map((r) => ({
         ...r,
         diterima: r.termin.reduce((a, i) => a + dibayar(i), 0),
         sisaTagih: r.termin.reduce((a, i) => a + sisa(i), 0),
-        biaya: r.vendor.reduce((a, i) => a + i.jumlah, 0),
-        biayaBayar: r.vendor.reduce((a, i) => a + dibayar(i), 0),
+        biaya: r.ang.terpakai,
       }))
       .filter((r) => r.d.proyek !== "selesai" || r.sisaTagih > 0)
       .sort(
@@ -296,10 +298,9 @@
       rp(proyek.reduce((a, r) => a + r.sisaTagih, 0));
     $("#kbBody").innerHTML =
       proyek
-        .map(
-          ({ d, termin, diterima, sisaTagih, biaya, biayaBayar, vendor }) => {
-            const pct = d.nilai ? Math.round((diterima / d.nilai) * 100) : 0;
-            return `<div class="kb-proj">
+        .map(({ d, termin, diterima, sisaTagih, biaya, ang }) => {
+          const pct = d.nilai ? Math.round((diterima / d.nilai) * 100) : 0;
+          return `<div class="kb-proj">
             <div class="kb-ph">
               <span><b>${esc(d.klien)}</b><small>${esc(d.layanan)} · proyek ${d.proyek === "selesai" ? "selesai" : "berjalan"} · kontrak ${rp(d.nilai)}</small></span>
               <span class="kb-amt"><b>${rp(sisaTagih)}</b><small>sisa tagihan · diterima ${rp(diterima)} (${pct}%)</small></span>
@@ -311,10 +312,9 @@
                   `<button class="kb-chip" type="button" data-open="${i.id}">${esc(i.termin)} ${rp(i.jumlah)} ${tagStatus(i)}</button>`,
               )
               .join("")}</div>
-            <div class="kb-sum">Biaya vendor ${rp(biaya)} (${vendor.length} tagihan, dibayar ${rp(biayaBayar)}) · margin kas ${rpS(diterima - biayaBayar)}</div>
+            <div class="kb-sum">Biaya proyek dari anggaran divisi ${rp(biaya)} (disetujui ${rp(ang.disetujui)}) · margin kas ${rpS(diterima - biaya)}</div>
           </div>`;
-          },
-        )
+        })
         .join("") ||
       `<p class="meta">Belum ada proyek klien yang ditagih. Tagihan muncul otomatis setelah deal Menang di Pipeline klien BD.</p>`;
     $("#kbNote").textContent =

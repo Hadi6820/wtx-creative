@@ -1,16 +1,41 @@
-// Lapisan data Business Development.
-// Dipakai portal BD (dashboard, pipeline, klien, meeting) DAN halaman HRIS Finance (anggaran.js, utang-piutang.js),
-// supaya data klien yang berjalan satu sumber dengan pipeline.
-// Urutan script: payroll.js, sidebar.js, hris.js, bd-data.js, (app.js / script halaman)
-// Memakai dari payroll.js/hris.js: EMP, TODAY, HARI, BLN, tglKey, parseTgl
-// Hanya satu variabel global yang dibuat: BD (supaya tidak bentrok dengan script HRIS lain).
+// =============================================================================
+// bd-data.js — Lapisan data Business Development (BD)
+// =============================================================================
+// Dipakai portal BD (dashboard, pipeline, klien, meeting) DAN halaman HRIS Finance
+// (anggaran.js, utang-piutang.js), supaya data klien yang berjalan satu sumber dengan pipeline.
+//
+// Urutan script : payroll.js, sidebar.js, hris.js, bd-data.js, (app.js / script halaman)
+// Memakai dari payroll.js/hris.js : EMP, TODAY, HARI, BLN, tglKey, parseTgl, rng
+// Variabel global yang dibuat     : BD (satu saja, supaya tidak bentrok dengan script HRIS lain)
+//
+// ATURAN PEMBAYARAN KONTRAK (deal "menang")
+//   1. DP minimal 50% dari nilai kontrak. Selama DP belum masuk, proyek berstatus "menunggu_dp"
+//      dan TIDAK boleh berjalan / ditandai selesai. DP dihitung dari pembayaran piutang di
+//      HRIS Finance (hris_utangpiutang) yang punya dealId yang sama dengan deal.
+//   2. Sisa pelunasan wajib terbayar paling lambat 15–30 hari setelah proyek selesai
+//      (deal.tempoHari, dibatasi 15–30, default 30). Jatuh tempo = tglSelesai + tempoHari.
+//
+// SIKLUS PROYEK (deal.proyek)  menunggu_dp  ->  berjalan  ->  selesai
+//   - menunggu_dp -> berjalan : otomatis oleh BD.sinkronProyek() begitu DP >= 50% tercatat.
+//   - berjalan -> selesai     : lewat BD.tandaiSelesai(id) (menolak kalau DP belum 50%).
+//
+// Percobaan cepat data demo mingguan: di console jalankan localStorage.bd_minggu = (angka - 2), lalu muat ulang.
+// =============================================================================
 (function () {
+  // ---------- Pengaturan ----------
   const VERSI_SEED = 2;
   // true = data demo ikut "bergerak" tiap minggu (lead baru, deal maju, menang/kalah, proyek selesai, meeting baru).
   // Hasilnya deterministik per nomor minggu, dan minggu yang terlewat dikejar otomatis saat halaman dibuka.
-  // false = data demo diam. Untuk mencoba tanpa menunggu: di console jalankan localStorage.bd_minggu = (angka - 2), lalu muat ulang.
   const SEED_MINGGUAN = true;
   const MAKS_KEJAR = 12; // paling banyak mengejar 12 minggu terlewat
+
+  // Aturan pembayaran kontrak
+  const DP_MIN = 0.5; // DP minimal 50% dari nilai kontrak
+  const DP_TEMPO_HARI = 7; // batas bayar DP sejak deal menang (dipakai untuk tanda "DP telat" & jatuh tempo invoice DP)
+  const TEMPO_MIN = 15; // pelunasan: paling cepat jatuh tempo 15 hari setelah proyek selesai
+  const TEMPO_MAX = 30; // pelunasan: paling lambat 30 hari setelah proyek selesai
+  const TEMPO_DEFAULT = 30;
+  const SEGERA_HARI = 5; // peringatan "segera jatuh tempo" untuk pelunasan
 
   // ---------- Penyimpanan (localStorage, awalan "bd_"). Ganti isi get/set jika nanti pakai backend ----------
   const bstore = {
@@ -41,13 +66,56 @@
     } catch (e) {}
   })();
 
+  // Pembaca data modul lain (hanya baca)
+  const bacaDB = (kunci) => {
+    try {
+      return JSON.parse(localStorage.getItem(kunci));
+    } catch (e) {
+      return null;
+    }
+  };
+
+  // ---------- Helper umum ----------
+  const sama = (a, b) =>
+    String(a || "")
+      .trim()
+      .toLowerCase() ===
+    String(b || "")
+      .trim()
+      .toLowerCase();
+  const rp = (n) => "Rp " + Math.round(n || 0).toLocaleString("id-ID");
+  const pilih = (r, arr) => arr[Math.floor(r() * arr.length) % arr.length];
+  const bulatkan = (n, k = 500000) => Math.round(n / k) * k;
+  const hashNama = (s) =>
+    [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 100003, 7);
+
+  // Pembangkit acak deterministik: pakai rng dari payroll.js/hris.js; kalau tidak ada, pakai cadangan.
+  const buatRng =
+    typeof rng === "function"
+      ? rng
+      : function (seed) {
+          let a = seed >>> 0;
+          return function () {
+            a = (a + 0x6d2b79f5) >>> 0;
+            let t = a;
+            t = Math.imul(t ^ (t >>> 15), t | 1);
+            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+        };
+
   // ---------- Helper tanggal ----------
+  const tambah = (s, n) => {
+    const d = parseTgl(s);
+    d.setDate(d.getDate() + n);
+    return tglKey(d);
+  };
   const plus = (n) => {
     const d = new Date(TODAY);
     d.setDate(d.getDate() + n);
     return tglKey(d);
   };
-  const selisih = (s) => Math.round((parseTgl(s) - TODAY) / 864e5); // hari dari hari ini
+  const selisih = (s) => Math.round((parseTgl(s) - TODAY) / 864e5); // hari dari hari ini (negatif = sudah lewat)
   const tgl = (s) => {
     const d = parseTgl(s);
     return (
@@ -58,13 +126,25 @@
       BLN[d.getMonth()].slice(0, 3)
     );
   };
-  const sama = (a, b) =>
-    String(a || "")
-      .trim()
-      .toLowerCase() ===
-    String(b || "")
-      .trim()
-      .toLowerCase();
+  // Nomor minggu (Senin–Minggu) dan tanggal Senin-nya
+  const mingguKe = (s) => {
+    const d = parseTgl(s);
+    return Math.floor(
+      (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5 + 3) / 7,
+    );
+  };
+  const senin = (w) => {
+    const u = new Date((w * 7 - 3) * 864e5);
+    return tglKey(
+      new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate()),
+    );
+  };
+  const hariKerja = (s) => {
+    const d = parseTgl(s);
+    if (d.getDay() === 6) return tambah(s, 2);
+    if (d.getDay() === 0) return tambah(s, 1);
+    return s;
+  };
 
   // ---------- Tim & tahap ----------
   // Anggota tim BD diambil dari seed pegawai di payroll.js (jabatan "Business Development")
@@ -96,7 +176,8 @@
   const dealKlien = (nama) => pipeline().filter((d) => sama(d.klien, nama));
   const meetingKlien = (nama) => jadwal().filter((m) => sama(m.klien, nama));
 
-  // Deal menang = kontrak. "Klien berjalan" = kontrak yang proyeknya belum ditandai selesai.
+  // Deal menang = kontrak. "Klien berjalan" = kontrak yang proyeknya belum ditandai selesai
+  // (termasuk yang masih "menunggu_dp", supaya Finance bisa menerbitkan invoice DP-nya).
   // Inilah yang dibaca HRIS Finance (Anggaran & Utang-Piutang).
   const kontrak = () => pipeline().filter((d) => d.tahap === "menang");
   const klienBerjalan = () => kontrak().filter((d) => d.proyek !== "selesai");
@@ -126,25 +207,16 @@
 
   // Proyek dari portal Creative (hanya dibaca) supaya BD bisa melihat klien yang sedang dikerjakan.
   function proyekCreative() {
-    try {
-      return JSON.parse(localStorage.getItem("creative_proyek")) || [];
-    } catch (e) {
-      return [];
-    }
+    return bacaDB("creative_proyek") || [];
   }
 
-  // Piutang klien menurut HRIS Finance (hanya dibaca). nama = null -> semua piutang.
-  // ada=false kalau halaman Utang & Piutang belum pernah dibuka (datanya belum dibuat).
-  function piutang(nama) {
-    let db = null;
-    try {
-      db = JSON.parse(localStorage.getItem("hris_utangpiutang"));
-    } catch (e) {}
+  // ---------- Data dari HRIS Finance (hanya dibaca) ----------
+  // Ringkasan piutang menurut filter. ada=false kalau halaman Utang & Piutang belum pernah dibuka (datanya belum dibuat).
+  function ringkasPiutang(filter) {
+    const db = bacaDB("hris_utangpiutang");
     const semua = db && Array.isArray(db.items) ? db.items : [];
     const items = semua
-      .filter(
-        (i) => i.tipe === "piutang" && (nama == null || sama(i.pihak, nama)),
-      )
+      .filter((i) => i.tipe === "piutang" && filter(i))
       .map((i) => {
         const dibayar = (i.bayar || []).reduce((a, b) => a + b.jumlah, 0);
         const sisa = Math.max(0, i.jumlah - dibayar);
@@ -171,6 +243,279 @@
       telat: items.filter((i) => i.telat).length,
     };
   }
+  // Piutang klien (nama = null -> semua piutang)
+  const piutang = (nama) =>
+    ringkasPiutang((i) => nama == null || sama(i.pihak, nama));
+  // Piutang satu kontrak (berdasarkan dealId)
+  const piutangDeal = (dealId) => ringkasPiutang((i) => i.dealId === dealId);
+
+  // Biaya anggaran per proyek (dari HRIS Finance, hanya dibaca)
+  function anggaranProyek(dealId) {
+    const db = bacaDB("hris_anggaran");
+    const its = ((db && db.items) || []).filter(
+      (i) => i.dealId === dealId && i.status !== "ditolak",
+    );
+    const ids = new Set(its.map((i) => i.id));
+    return {
+      diajukan: its.reduce((a, i) => a + i.jumlah, 0),
+      disetujui: its
+        .filter((i) => i.status === "disetujui")
+        .reduce((a, i) => a + i.jumlah, 0),
+      terpakai: ((db && db.pakai) || [])
+        .filter((p) => ids.has(p.aid))
+        .reduce((a, p) => a + p.jumlah, 0),
+    };
+  }
+
+  // ---------- Aturan pembayaran kontrak: DP min 50% & pelunasan 15–30 hari ----------
+  const batasTempo = (n) =>
+    Math.min(
+      TEMPO_MAX,
+      Math.max(TEMPO_MIN, Math.round(Number(n)) || TEMPO_DEFAULT),
+    );
+
+  // Status pembayaran satu kontrak (deal menang). Semua angka dihitung dari piutang HRIS Finance.
+  function statusBayar(d) {
+    const nilai = d.nilai || 0;
+    const p = piutangDeal(d.id);
+    const dpMin = Math.ceil(nilai * DP_MIN);
+    const dibayar = p.dibayar;
+    const sisa = Math.max(0, nilai - dibayar);
+    const selesai = d.proyek === "selesai";
+    const tempoHari = batasTempo(d.tempoHari);
+    const batasDP = tambah(d.tutup, DP_TEMPO_HARI);
+    const tempoPelunasan =
+      selesai && d.tglSelesai ? tambah(d.tglSelesai, tempoHari) : null;
+
+    const dpOk = dibayar >= dpMin;
+    const lunas = nilai > 0 && sisa === 0;
+    const hariTelat = tempoPelunasan ? -selisih(tempoPelunasan) : 0;
+    const telat = !lunas && hariTelat > 0;
+    const dpTelat = !dpOk && !selesai && selisih(batasDP) < 0;
+    const pelanggaranDP =
+      p.ada && !dpOk && (d.proyek === "berjalan" || selesai);
+
+    let fase, label;
+    if (lunas) {
+      fase = "lunas";
+      label = "Lunas";
+    } else if (selesai) {
+      fase = telat ? "pelunasan_telat" : "menunggu_pelunasan";
+      label = telat
+        ? "Pelunasan telat " + hariTelat + " hari"
+        : tempoPelunasan
+          ? "Menunggu pelunasan · jatuh tempo " + tgl(tempoPelunasan)
+          : "Menunggu pelunasan";
+    } else if (dpOk) {
+      fase = "berjalan";
+      label = "DP terpenuhi · proyek berjalan";
+    } else {
+      fase = "menunggu_dp";
+      label = "Menunggu DP (min " + Math.round(DP_MIN * 100) + "%)";
+    }
+
+    return {
+      dealId: d.id,
+      klien: d.klien,
+      nilai,
+      dpMin,
+      dibayar,
+      sisa,
+      dpPersen: nilai ? Math.min(100, Math.round((dibayar / nilai) * 100)) : 0,
+      dpOk,
+      batasDP,
+      dpTelat,
+      tempoHari,
+      tglSelesai: d.tglSelesai || null,
+      tempoPelunasan,
+      hariTelat,
+      telat,
+      lunas,
+      fase,
+      label,
+      pelanggaranDP,
+      dataFinance: p.ada,
+    };
+  }
+
+  const alasanDP = (s) =>
+    "DP baru " +
+    rp(s.dibayar) +
+    " dari minimal " +
+    rp(s.dpMin) +
+    " (" +
+    Math.round(DP_MIN * 100) +
+    "% × " +
+    rp(s.nilai) +
+    ").";
+
+  // Boleh dimulai/dikerjakan? Hanya kalau DP >= 50% sudah tercatat di Finance.
+  function bolehMulai(d) {
+    const s = statusBayar(d);
+    return { ok: s.dpOk, alasan: s.dpOk ? "" : alasanDP(s), status: s };
+  }
+
+  // Rencana termin untuk invoice di HRIS Finance (DP + pelunasan). Pakai ini saat membuat invoice supaya
+  // jumlah dan jatuh tempo selalu mengikuti aturan. tempo pelunasan = null sampai proyek ditandai selesai.
+  function rencanaTermin(d) {
+    const dpMin = Math.ceil((d.nilai || 0) * DP_MIN);
+    const tempoHari = batasTempo(d.tempoHari);
+    return [
+      {
+        kode: "dp",
+        nama: "DP " + Math.round(DP_MIN * 100) + "%",
+        jumlah: dpMin,
+        tempo: tambah(d.tutup, DP_TEMPO_HARI),
+        syarat: "Wajib masuk sebelum proyek berjalan",
+      },
+      {
+        kode: "pelunasan",
+        nama: "Pelunasan",
+        jumlah: (d.nilai || 0) - dpMin,
+        tempo: d.tglSelesai ? tambah(d.tglSelesai, tempoHari) : null,
+        syarat: "Maksimal " + tempoHari + " hari setelah proyek selesai",
+      },
+    ];
+  }
+
+  // Menyelaraskan status proyek dengan pembayaran:
+  //  - DP >= 50% sudah masuk        -> "berjalan"
+  //  - DP belum cukup               -> "menunggu_dp" (yang sudah "berjalan" hanya diturunkan
+  //                                    kalau data Finance memang ada, supaya tidak salah turun
+  //                                    saat halaman Utang & Piutang belum pernah dibuka)
+  // Proyek "selesai" tidak diubah. Aman dipanggil berulang (halaman BD/Finance saat dibuka atau setelah bayar).
+  function sinkronProyek() {
+    const list = pipeline();
+    let mulai = 0,
+      tahan = 0,
+      ubah = false;
+    list.forEach((d) => {
+      if (d.tahap !== "menang" || d.proyek === "selesai") return;
+      const s = statusBayar(d);
+      let baru = d.proyek;
+      if (s.dpOk) baru = "berjalan";
+      else if (!d.proyek || (d.proyek === "berjalan" && s.dataFinance))
+        baru = "menunggu_dp";
+      if (baru === d.proyek) return;
+      if (baru === "berjalan") {
+        d.tglMulai = tglKey(TODAY);
+        mulai++;
+      } else tahan++;
+      d.proyek = baru;
+      ubah = true;
+    });
+    if (ubah) simpanPipeline(list);
+    return { mulai, tahan };
+  }
+
+  // Deal resmi dimenangkan: proyek masuk "menunggu_dp" sampai DP min 50% terbayar.
+  function tandaiMenang(id, tempoHari) {
+    const list = pipeline();
+    const d = list.find((x) => x.id === id);
+    if (!d) return { ok: false, alasan: "Deal tidak ditemukan." };
+    if (!isAktifDeal(d))
+      return {
+        ok: false,
+        alasan: "Deal ini sudah " + namaTahap(d.tahap).toLowerCase() + ".",
+      };
+    d.tahap = "menang";
+    d.tutup = tglKey(TODAY);
+    d.proyek = "menunggu_dp";
+    d.tempoHari = batasTempo(tempoHari == null ? TEMPO_DEFAULT : tempoHari);
+    simpanPipeline(list);
+    pastikanKlien(d.klien, { kontak: d.kontak || "" });
+    return { ok: true, deal: d, termin: rencanaTermin(d) };
+  }
+
+  // Atur tenggat pelunasan (15–30 hari setelah selesai). Hanya sebelum proyek ditandai selesai.
+  function aturTempo(id, hari) {
+    const list = pipeline();
+    const d = list.find((x) => x.id === id);
+    if (!d || d.tahap !== "menang")
+      return { ok: false, alasan: "Hanya untuk deal yang sudah menang." };
+    if (d.proyek === "selesai")
+      return {
+        ok: false,
+        alasan: "Proyek sudah selesai, tenggat tidak bisa diubah.",
+      };
+    d.tempoHari = batasTempo(hari);
+    simpanPipeline(list);
+    return {
+      ok: true,
+      tempoHari: d.tempoHari,
+      dibatasi: Number(hari) !== d.tempoHari,
+    };
+  }
+
+  // Tandai proyek selesai -> mulai hitung tenggat pelunasan. Ditolak kalau DP belum 50%.
+  function tandaiSelesai(id, tglSelesai) {
+    const list = pipeline();
+    const d = list.find((x) => x.id === id);
+    if (!d || d.tahap !== "menang")
+      return { ok: false, alasan: "Deal belum berstatus menang." };
+    if (d.proyek === "selesai")
+      return { ok: false, alasan: "Proyek sudah ditandai selesai." };
+    const s = statusBayar(d);
+    if (!s.dpOk) return { ok: false, alasan: alasanDP(s) };
+    d.proyek = "selesai";
+    d.tglSelesai = tglSelesai || tglKey(TODAY);
+    d.tempoHari = batasTempo(d.tempoHari);
+    simpanPipeline(list);
+    return {
+      ok: true,
+      tglSelesai: d.tglSelesai,
+      tempoHari: d.tempoHari,
+      tempoPelunasan: tambah(d.tglSelesai, d.tempoHari),
+      sisa: s.sisa,
+    };
+  }
+
+  // Status semua kontrak (untuk tabel/dashboard)
+  const daftarStatus = () =>
+    kontrak().map((d) => ({ deal: d, ...statusBayar(d) }));
+
+  // Daftar peringatan pembayaran untuk dashboard BD / Finance.
+  // tingkat: "merah" (perlu tindakan sekarang) atau "kuning" (perlu diperhatikan)
+  function peringatan() {
+    const hasil = [];
+    kontrak().forEach((d) => {
+      const s = statusBayar(d);
+      const add = (jenis, tingkat, teks) =>
+        hasil.push({ dealId: d.id, klien: d.klien, jenis, tingkat, teks });
+      if (s.lunas) return;
+      if (s.pelanggaranDP)
+        add(
+          "pelanggaran_dp",
+          "merah",
+          "Proyek jalan tanpa DP 50%. " + alasanDP(s),
+        );
+      if (s.fase === "menunggu_dp")
+        add(
+          s.dpTelat ? "dp_telat" : "menunggu_dp",
+          s.dpTelat ? "merah" : "kuning",
+          (s.dpTelat ? "DP telat" : "Menunggu DP") + " · " + alasanDP(s),
+        );
+      if (s.fase === "pelunasan_telat")
+        add(
+          "pelunasan_telat",
+          "merah",
+          "Pelunasan telat " + s.hariTelat + " hari · sisa " + rp(s.sisa),
+        );
+      if (s.fase === "menunggu_pelunasan" && s.tempoPelunasan) {
+        const sisaHari = selisih(s.tempoPelunasan);
+        if (sisaHari <= SEGERA_HARI)
+          add(
+            "pelunasan_segera",
+            "kuning",
+            "Pelunasan jatuh tempo " +
+              (sisaHari <= 0 ? "hari ini" : sisaHari + " hari lagi") +
+              " · sisa " +
+              rp(s.sisa),
+          );
+      }
+    });
+    return hasil;
+  }
 
   // Gaya kecil untuk panel "klien berjalan" di halaman HRIS Finance (stylesheet HRIS tidak diubah).
   function pasangGayaKeuangan() {
@@ -195,179 +540,175 @@
 .kb-btn:disabled{opacity:.45;cursor:not-allowed}
 .kb-sum{color:var(--mut,#5c5750);font-size:12.5px;margin-top:6px}
 .kb-note{color:var(--mut,#5c5750);font-size:12.5px;margin:10px 0 0}
+.kb-tag{display:inline-block;font-size:11.5px;font-weight:800;border:2px solid var(--ink,#111);border-radius:99px;padding:1px 9px;background:#fff}
+.kb-tag.merah{background:#ff6b6b}
+.kb-tag.kuning{background:#ffd23f}
+.kb-tag.hijau{background:#7bd88f}
 @media(max-width:560px){.kb-amt{text-align:left}}`;
     document.head.appendChild(s);
   }
 
   // ---------- Data awal (dummy) ----------
   // Pegawai BD diambil dari EMP. Nama klien sengaja sama dengan klien di proyek Creative dan di HRIS Finance.
+  // Kolom deal   : [id, klien, kontak, layanan, nilai, tahap, hari tutup (dari hari ini), catatan, tambahan]
+  // Kolom meeting: [id, judul, klien, hari, mulai, selesai, tempat, tambahan]
+  // Kolom klien  : [id, nama, industri, kontak, telp, email, alamat, catatan, hari "sejak"]
   function seed() {
     const pic = (TIM_BD[0] || EMP[0]).id;
-    const D = (
-      id,
-      klien,
-      kontak,
-      layanan,
-      nilai,
-      tahap,
-      hari,
-      catatan,
-      extra,
-    ) => ({
-      id,
-      klien,
-      kontak,
-      layanan,
-      nilai,
-      tahap,
-      tutup: plus(hari),
-      pic,
-      catatan,
-      ...(extra || {}),
+    const berjalan = { proyek: "berjalan", tempoHari: 30 };
+    const menungguDP = { proyek: "menunggu_dp", tempoHari: 30 };
+    const selesai = (hariSelesai, tempoHari) => ({
+      proyek: "selesai",
+      tglSelesai: plus(hariSelesai),
+      tempoHari,
     });
-    const B = { proyek: "berjalan" },
-      S = { proyek: "selesai" };
-    simpanPipeline([
-      D(
+
+    const DEAL = [
+      [
         1,
         "Kopi Senja",
         "Ibu Rani",
         "Campaign Ramadan + redesign logo",
-        45000000,
+        45e6,
         "nego",
         3,
         "Minta diskon paket dua proyek.",
-      ),
-      D(
+      ],
+      [
         2,
         "Bank Nusa",
         "Pak Hendra",
         "Dokumentasi event kuartalan",
-        28000000,
+        28e6,
         "proposal",
         6,
         "Menunggu persetujuan anggaran dari divisi marketing.",
-      ),
-      D(
+      ],
+      [
         3,
         "Gaya Studio",
         "Kak Dinda",
         "Paket reels 3 bulan",
-        18000000,
+        18e6,
         "proposal",
         9,
         "Proposal revisi kedua dikirim.",
-      ),
-      D(
+      ],
+      [
         4,
         "Nada Records",
         "Mas Bagas",
         "Video klip single baru",
-        35000000,
+        35e6,
         "kontak",
         14,
         "Jadwalkan presentasi konsep.",
-      ),
-      D(
+      ],
+      [
         5,
         "Toko Segar",
         "Bu Maya",
         "Foto katalog musim gugur",
-        12000000,
+        12e6,
         "lead",
         18,
         "Referensi dari klien lama.",
-      ),
-      D(
+      ],
+      [
         6,
         "PT Maju Jaya",
         "Pak Teguh",
         "Video profil anak perusahaan",
-        30000000,
+        30e6,
         "lead",
         25,
         "Baru tanya-tanya lewat WhatsApp.",
-      ),
-      D(
+      ],
+      [
         7,
         "Batik Lestari",
         "Bu Sekar",
         "Foto produk koleksi baru",
-        15000000,
+        15e6,
         "menang",
         -2,
-        "Deal tertutup, handover ke Creative.",
-        B,
-      ),
-      D(
+        "Deal tertutup. Menunggu DP 50% sebelum handover ke Creative.",
+        menungguDP,
+      ],
+      [
         8,
         "Hotel Medan Indah",
         "Pak Rudi",
         "Video promosi paket menginap",
-        22000000,
+        22e6,
         "kalah",
         -5,
         "Memilih vendor lain karena harga.",
-      ),
-      D(
+      ],
+      [
         9,
         "Kopi Nusantara",
         "Pak Andre",
         "Paket konten 1 bulan",
-        12000000,
+        12e6,
         "menang",
         -30,
         "Pembayaran dua termin.",
-        B,
-      ),
-      D(
+        berjalan,
+      ],
+      [
         10,
         "PT Maju Bersama",
         "Bu Lestari",
         "Video company profile",
-        18500000,
+        18.5e6,
         "menang",
         -12,
         "Produksi berjalan, rough cut minggu depan.",
-        B,
-      ),
-      D(
+        berjalan,
+      ],
+      [
         11,
         "Dinas Pariwisata",
         "Pak Surya",
         "Dokumentasi event",
-        8000000,
+        8e6,
         "menang",
         -40,
         "Event selesai, menunggu pencairan dana.",
-        S,
-      ),
-      D(
+        selesai(-10, 30),
+      ],
+      [
         12,
         "Café Senja",
         "Kak Tiara",
         "Foto menu & produk",
-        6000000,
+        6e6,
         "menang",
         -50,
         "Lunas, klien puas.",
-        S,
+        selesai(-20, 15),
+      ],
+    ];
+    simpanPipeline(
+      DEAL.map(
+        ([id, klien, kontak, layanan, nilai, tahap, hari, catatan, extra]) => ({
+          id,
+          klien,
+          kontak,
+          layanan,
+          nilai,
+          tahap,
+          tutup: plus(hari),
+          pic,
+          catatan,
+          ...(extra || {}),
+        }),
       ),
-    ]);
-    const M = (id, judul, klien, hari, mulai, selesai, tempat, extra) => ({
-      id,
-      judul,
-      klien,
-      tgl: plus(hari),
-      mulai,
-      selesai,
-      tempat,
-      pic,
-      catatan: "",
-      ...(extra || {}),
-    });
-    simpanJadwal([
-      M(
+    );
+
+    const MEETING = [
+      [
         1,
         "Negosiasi paket Campaign Ramadan",
         "Kopi Senja",
@@ -375,8 +716,8 @@
         "10:00",
         "11:30",
         "Kafe Kopi Senja",
-      ),
-      M(
+      ],
+      [
         2,
         "Presentasi proposal dokumentasi event",
         "Bank Nusa",
@@ -384,8 +725,8 @@
         "14:00",
         "15:00",
         "Kantor Bank Nusa",
-      ),
-      M(
+      ],
+      [
         3,
         "Review proposal paket reels",
         "Gaya Studio",
@@ -393,8 +734,8 @@
         "11:00",
         "12:00",
         "Google Meet",
-      ),
-      M(
+      ],
+      [
         4,
         "Presentasi konsep video klip",
         "Nada Records",
@@ -402,21 +743,18 @@
         "15:00",
         "16:30",
         "Studio WTX",
-      ),
-      M(
+      ],
+      [
         5,
-        "Serah terima proyek foto batik",
+        "Kick-off proyek foto produk batik",
         "Batik Lestari",
-        -4,
+        3,
         "13:00",
         "14:00",
         "Toko Batik Lestari",
-        {
-          catatan:
-            "Klien menyetujui hasil akhir; invoice diteruskan ke Finance.",
-        },
-      ),
-      M(
+        { catatan: "Dijadwalkan; proyek mulai setelah DP 50% masuk." },
+      ],
+      [
         6,
         "Kick-off video company profile",
         "PT Maju Bersama",
@@ -425,8 +763,8 @@
         "11:00",
         "Kantor PT Maju Bersama",
         { catatan: "Brief disepakati, shooting dua hari." },
-      ),
-      M(
+      ],
+      [
         7,
         "Follow-up pembayaran termin 2",
         "Kopi Nusantara",
@@ -434,8 +772,8 @@
         "09:30",
         "10:00",
         "Google Meet",
-      ),
-      M(
+      ],
+      [
         8,
         "Konfirmasi pencairan dana dokumentasi event",
         "Dinas Pariwisata",
@@ -443,8 +781,8 @@
         "13:00",
         "14:00",
         "Kantor Dinas Pariwisata",
-      ),
-      M(
+      ],
+      [
         9,
         "Review rough cut company profile",
         "PT Maju Bersama",
@@ -452,8 +790,8 @@
         "14:00",
         "15:30",
         "Studio WTX",
-      ),
-      M(
+      ],
+      [
         10,
         "Perkenalan layanan foto katalog",
         "Toko Segar",
@@ -461,31 +799,27 @@
         "11:00",
         "12:00",
         "Toko Segar",
+      ],
+    ];
+    simpanJadwal(
+      MEETING.map(
+        ([id, judul, klien, hari, mulai, selesai, tempat, extra]) => ({
+          id,
+          judul,
+          klien,
+          tgl: plus(hari),
+          mulai,
+          selesai,
+          tempat,
+          pic,
+          catatan: "",
+          ...(extra || {}),
+        }),
       ),
-    ]);
-    const K = (
-      id,
-      nama,
-      industri,
-      kontak,
-      telp,
-      email,
-      alamat,
-      catatan,
-      hari,
-    ) => ({
-      id,
-      nama,
-      industri,
-      kontak,
-      telp,
-      email,
-      alamat,
-      catatan,
-      sejak: plus(hari),
-    });
-    simpanKlien([
-      K(
+    );
+
+    const KLIEN = [
+      [
         1,
         "Kopi Senja",
         "Makanan & minuman",
@@ -495,8 +829,8 @@
         "Jl. Pemuda No. 8, Medan",
         "Pemilik kafe, cepat membalas WhatsApp.",
         -75,
-      ),
-      K(
+      ],
+      [
         2,
         "Bank Nusa",
         "Perbankan",
@@ -506,8 +840,8 @@
         "Jl. Imam Bonjol No. 21, Medan",
         "Keputusan lewat divisi marketing.",
         -60,
-      ),
-      K(
+      ],
+      [
         3,
         "Gaya Studio",
         "Fashion",
@@ -517,8 +851,8 @@
         "Jl. Ringroad No. 5, Medan",
         "",
         -45,
-      ),
-      K(
+      ],
+      [
         4,
         "Nada Records",
         "Musik",
@@ -528,8 +862,8 @@
         "Jl. Gatot Subroto No. 33, Medan",
         "Suka konsep sinematik.",
         -30,
-      ),
-      K(
+      ],
+      [
         5,
         "Toko Segar",
         "Ritel",
@@ -539,8 +873,8 @@
         "Jl. Sisingamangaraja No. 12, Medan",
         "Referensi dari klien lama.",
         -20,
-      ),
-      K(
+      ],
+      [
         6,
         "PT Maju Jaya",
         "Korporasi",
@@ -550,8 +884,8 @@
         "Kawasan Industri Medan (KIM) II",
         "",
         -15,
-      ),
-      K(
+      ],
+      [
         7,
         "Batik Lestari",
         "Fashion",
@@ -561,8 +895,8 @@
         "Jl. Kapten Muslim No. 40, Medan",
         "Pelanggan baru, potensi proyek lanjutan.",
         -50,
-      ),
-      K(
+      ],
+      [
         8,
         "Hotel Medan Indah",
         "Perhotelan",
@@ -572,8 +906,8 @@
         "Jl. Diponegoro No. 2, Medan",
         "Memilih vendor lain; coba dekati lagi kuartal depan.",
         -40,
-      ),
-      K(
+      ],
+      [
         9,
         "Kopi Nusantara",
         "Makanan & minuman",
@@ -583,8 +917,8 @@
         "Jl. Asia No. 17, Medan",
         "",
         -70,
-      ),
-      K(
+      ],
+      [
         10,
         "PT Maju Bersama",
         "Korporasi",
@@ -594,8 +928,8 @@
         "Jl. Sudirman No. 9, Medan",
         "Pengambil keputusan: Direktur Umum.",
         -35,
-      ),
-      K(
+      ],
+      [
         11,
         "Dinas Pariwisata",
         "Pemerintah",
@@ -605,8 +939,8 @@
         "Jl. Diponegoro No. 30, Medan",
         "Pencairan dana mengikuti siklus anggaran daerah.",
         -90,
-      ),
-      K(
+      ],
+      [
         12,
         "Café Senja",
         "Makanan & minuman",
@@ -616,42 +950,49 @@
         "Jl. Setia Budi No. 3, Medan",
         "",
         -100,
+      ],
+    ];
+    simpanKlien(
+      KLIEN.map(
+        ([id, nama, industri, kontak, telp, email, alamat, catatan, hari]) => ({
+          id,
+          nama,
+          industri,
+          kontak,
+          telp,
+          email,
+          alamat,
+          catatan,
+          sejak: plus(hari),
+        }),
       ),
-    ]);
+    );
+
     bstore.set("seed", VERSI_SEED);
     bstore.set("minggu", mingguKe(tglKey(TODAY)));
   }
 
-  // ---------- Seed mingguan ----------
-  const tambah = (s, n) => {
-    const d = parseTgl(s);
-    d.setDate(d.getDate() + n);
-    return tglKey(d);
-  };
-  // Nomor minggu (Senin–Minggu) dan tanggal Senin-nya
-  const mingguKe = (s) => {
-    const d = parseTgl(s);
-    return Math.floor(
-      (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5 + 3) / 7,
-    );
-  };
-  const senin = (w) => {
-    const u = new Date((w * 7 - 3) * 864e5);
-    return tglKey(
-      new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate()),
-    );
-  };
-  const hashNama = (s) =>
-    [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 100003, 7);
-  const pilih = (r, arr) => arr[Math.floor(r() * arr.length) % arr.length];
-  const bulatkan = (n, k = 500000) => Math.round(n / k) * k;
-  const hariKerja = (s) => {
-    const d = parseTgl(s);
-    if (d.getDay() === 6) return tambah(s, 2);
-    if (d.getDay() === 0) return tambah(s, 1);
-    return s;
-  };
+  // Data lama (sebelum ada aturan DP/pelunasan) dilengkapi sekali: tenggat default & tanggal selesai.
+  function lengkapiKontrakLama() {
+    const list = pipeline();
+    const hariIni = tglKey(TODAY);
+    let ubah = false;
+    list.forEach((d) => {
+      if (d.tahap !== "menang") return;
+      if (!d.tempoHari) {
+        d.tempoHari = TEMPO_DEFAULT;
+        ubah = true;
+      }
+      if (d.proyek === "selesai" && !d.tglSelesai) {
+        const k = tambah(d.tutup, 21);
+        d.tglSelesai = k > hariIni ? hariIni : k;
+        ubah = true;
+      }
+    });
+    if (ubah) simpanPipeline(list);
+  }
 
+  // ---------- Seed mingguan ----------
   const AWAL = {
     Warung: "Makanan & minuman",
     Kedai: "Makanan & minuman",
@@ -716,9 +1057,10 @@
   ];
 
   // Satu minggu simulasi (t = tanggal Senin minggu itu). Mengubah pipeline, meeting, dan klien.
+  // Deal yang menang masuk "menunggu_dp"; naik ke "berjalan" oleh sinkronProyek() setelah DP 50% tercatat di Finance.
   function simMingguBD(w, ring) {
     const t = senin(w),
-      r = rng(w * 7919 + 101),
+      r = buatRng(w * 7919 + 101),
       pic = (TIM_BD[0] || EMP[0]).id,
       deals = pipeline(),
       mts = jadwal(),
@@ -726,6 +1068,7 @@
     let menangMinggu = 0;
     const baruMenang = [];
 
+    // 1) deal aktif maju/kalah; proyek yang sedang berjalan bisa selesai
     deals.forEach((d) => {
       if (isAktifDeal(d)) {
         const x = r(),
@@ -739,7 +1082,8 @@
           if (d.tahap === "nego") {
             if (menangMinggu < 1) {
               d.tahap = "menang";
-              d.proyek = "berjalan";
+              d.proyek = "menunggu_dp";
+              d.tempoHari = TEMPO_DEFAULT;
               d.tutup = tambah(t, Math.floor(r() * 5));
               menangMinggu++;
               baruMenang.push(d);
@@ -757,16 +1101,18 @@
         } else if (d.tutup < t) d.tutup = tambah(t, 7 + Math.floor(r() * 14));
       } else if (
         d.tahap === "menang" &&
-        d.proyek !== "selesai" &&
+        (d.proyek || "berjalan") === "berjalan" && // yang masih menunggu DP tidak bisa selesai
         d.tutup <= tambah(t, -35) &&
         r() < 0.5
       ) {
         d.proyek = "selesai";
+        d.tglSelesai = tambah(t, Math.floor(r() * 5));
+        d.tempoHari = batasTempo(d.tempoHari);
         ring.selesai++;
       }
     });
 
-    // lead baru (1–2 per minggu) dari klien baru atau klien lama yang sedang tidak punya deal aktif
+    // 2) lead baru (1–2 per minggu) dari klien baru atau klien lama yang sedang tidak punya deal aktif
     const nBaru = 1 + (r() < 0.5 ? 1 : 0);
     for (let i = 0; i < nBaru; i++) {
       const lama = klien.filter(
@@ -819,8 +1165,8 @@
       ring.lead++;
     }
 
-    // meeting: tiap deal yang sedang digarap, kick-off untuk yang baru menang, review proyek berjalan
-    const buatMeeting = (judul, namaKlien, tgl0, tempat) => {
+    // 3) meeting: tiap deal yang sedang digarap, kick-off untuk yang baru menang, review proyek berjalan
+    const buatMeeting = (judul, namaKlien, tgl0, tempat, catatan) => {
       let tg = hariKerja(tgl0),
         slot;
       for (let c = 0; c < 6; c++) {
@@ -846,9 +1192,14 @@
         selesai: slot[1],
         tempat,
         pic,
-        catatan: "",
+        catatan: catatan || "",
       });
       ring.meeting++;
+    };
+    const JUDUL_TAHAP = {
+      kontak: "Presentasi layanan",
+      proposal: "Presentasi proposal",
+      nego: "Negosiasi paket",
     };
     deals.forEach((d) => {
       const adaNanti = mts.some((m) => sama(m.klien, d.klien) && m.tgl >= t);
@@ -858,13 +1209,7 @@
         r() < 0.7
       )
         buatMeeting(
-          {
-            kontak: "Presentasi layanan",
-            proposal: "Presentasi proposal",
-            nego: "Negosiasi paket",
-          }[d.tahap] +
-            " " +
-            d.layanan.toLowerCase(),
+          JUDUL_TAHAP[d.tahap] + " " + d.layanan.toLowerCase(),
           d.klien,
           tambah(t, 1 + Math.floor(r() * 9)),
           pilih(r, ["Google Meet", "Kantor " + d.klien, "Studio WTX"]),
@@ -875,10 +1220,11 @@
           d.klien,
           tambah(d.tutup, 3),
           "Studio WTX",
+          "Dijadwalkan; proyek mulai setelah DP 50% masuk.",
         );
       else if (
         d.tahap === "menang" &&
-        d.proyek !== "selesai" &&
+        d.proyek === "berjalan" &&
         !adaNanti &&
         r() < 0.3
       )
@@ -890,7 +1236,7 @@
         );
     });
 
-    // rapikan: deal kalah > 60 hari dan meeting > 75 hari dibuang supaya data tidak menumpuk
+    // 4) rapikan: deal kalah > 60 hari dan meeting > 75 hari dibuang supaya data tidak menumpuk
     simpanPipeline(
       deals.filter((d) => !(d.tahap === "kalah" && d.tutup < tambah(t, -60))),
     );
@@ -913,9 +1259,11 @@
       kalah: 0,
       selesai: 0,
       meeting: 0,
+      mulai: 0,
     };
     for (let w = Math.max(last + 1, now - MAKS_KEJAR); w <= now; w++)
       simMingguBD(w, ring);
+    ring.mulai = sinkronProyek().mulai; // proyek yang DP-nya sudah masuk langsung mulai
     bstore.set("minggu", now);
     bstore.set("ringkasan", ring);
   }
@@ -937,6 +1285,7 @@
       if (rg.lead) b.push(rg.lead + " lead baru");
       if (rg.maju) b.push(rg.maju + " deal maju");
       if (rg.menang) b.push(rg.menang + " menang");
+      if (rg.mulai) b.push(rg.mulai + " proyek mulai (DP masuk)");
       if (rg.kalah) b.push(rg.kalah + " kalah");
       if (rg.selesai) b.push(rg.selesai + " proyek selesai");
       if (b.length) t += " · pembaruan: " + b.join(", ");
@@ -944,41 +1293,33 @@
     return t;
   }
 
-  // Biaya anggaran per proyek (dari HRIS Finance, hanya dibaca)
-  function anggaranProyek(dealId) {
-    let db = null;
-    try {
-      db = JSON.parse(localStorage.getItem("hris_anggaran"));
-    } catch (e) {}
-    const its = ((db && db.items) || []).filter(
-      (i) => i.dealId === dealId && i.status !== "ditolak",
-    );
-    const ids = new Set(its.map((i) => i.id));
-    return {
-      diajukan: its.reduce((a, i) => a + i.jumlah, 0),
-      disetujui: its
-        .filter((i) => i.status === "disetujui")
-        .reduce((a, i) => a + i.jumlah, 0),
-      terpakai: ((db && db.pakai) || [])
-        .filter((p) => ids.has(p.aid))
-        .reduce((a, p) => a + p.jumlah, 0),
-    };
-  }
-
+  // ---------- Inisialisasi ----------
   // Data demo versi lama (tanpa klien & proyek berjalan) diganti sekali dengan data baru.
   if (bstore.get("seed") !== VERSI_SEED) seed();
+  lengkapiKontrakLama();
   majuMinggu();
+  sinkronProyek();
 
   // Pastikan setiap klien di pipeline/meeting punya catatan di Daftar klien.
   pipeline().forEach((d) => pastikanKlien(d.klien, { kontak: d.kontak || "" }));
   jadwal().forEach((m) => pastikanKlien(m.klien));
 
   window.BD = {
+    // penyimpanan & helper
     bstore,
     plus,
     selisih,
     tgl,
     sama,
+    rp,
+    tambah,
+    mingguKe,
+    senin,
+    hashNama,
+    pilih,
+    bulatkan,
+    hariKerja,
+    // tim, tahap, data
     TIM_BD,
     orang,
     TAHAP,
@@ -999,17 +1340,31 @@
     klienBerjalan,
     pastikanKlien,
     proyekCreative,
+    // data dari HRIS Finance
     piutang,
-    pasangGayaKeuangan,
-    tambah,
-    mingguKe,
-    senin,
-    hashNama,
-    pilih,
-    bulatkan,
-    hariKerja,
-    infoMinggu,
+    piutangDeal,
     anggaranProyek,
+    pasangGayaKeuangan,
+    // aturan DP & pelunasan
+    ATURAN: {
+      dpMin: DP_MIN,
+      dpTempoHari: DP_TEMPO_HARI,
+      tempoMin: TEMPO_MIN,
+      tempoMax: TEMPO_MAX,
+      tempoDefault: TEMPO_DEFAULT,
+    },
+    batasTempo,
+    statusBayar,
+    bolehMulai,
+    rencanaTermin,
+    sinkronProyek,
+    tandaiMenang,
+    aturTempo,
+    tandaiSelesai,
+    daftarStatus,
+    peringatan,
+    // seed mingguan
+    infoMinggu,
     majuMinggu,
     SEED_MINGGUAN,
   };

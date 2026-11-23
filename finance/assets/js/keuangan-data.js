@@ -3,7 +3,7 @@
 // Memakai dari file lain: EMP, TODAY, BLN, MIN_YEAR, rng(), hitungSlip(), statusSlip() (payroll.js) · store, pad2(), tglKey(), parseTgl() (hris.js) · BD (bd-data.js, opsional)
 //
 // Isinya:
-//   1. SEED  : data demo acak (rng tetap per bulan) dari Januari MIN_YEAR sampai bulan ini untuk Anggaran, Utang & Piutang (invoice + tagihan vendor),
+//   1. SEED  : data demo acak (rng tetap per bulan) dari Januari MIN_YEAR sampai bulan ini untuk Anggaran (per divisi), Utang & Piutang (invoice pelanggan + tagihan tetap),
 //              Reimbursement, dan Kas & Bank. Tidak ada data statis; bulan yang sudah dibuat dicatat supaya tidak dobel.
 //   2. JURNAL: semua transaksi diubah jadi jurnal berpasangan (debit = kredit) oleh KEU.jurnal().
 //   3. LAPORAN: labaRugi, neraca, arusKas, bukuBesar, neracaSaldo, mutasiRek, saldoRek (semua dihitung dari jurnal yang sama, jadi selalu cocok).
@@ -13,14 +13,13 @@
   if (typeof store === "undefined" || typeof EMP === "undefined") return;
 
   // ---------- Pengaturan (ubah di sini) ----------
-  const VERSI = 5;
+  const VERSI = 6; // dinaikkan: seed berubah (tagihan tetap, anggaran per divisi, aturan DP & pelunasan)
   const SEED_DEMO = true; // false = mulai kosong (tidak ada data acak)
   const MODAL_AWAL = 250000000; // setoran modal awal (Januari)
   const KAS_KECIL_AWAL = 10000000; // dana awal kas kecil (dipindah dari bank)
   const SKALA_HARGA = 2.2; // pengali nominal invoice acak (naikkan/turunkan untuk mengatur laba demo)
-  const SKALA_VENDOR = 1.4; // pengali nominal tagihan vendor acak
   const INVOICE_PER_BULAN = [3, 5]; // jumlah invoice pelanggan per bulan [min, maks]
-  const VENDOR_PER_BULAN = [3, 4]; // jumlah tagihan vendor per bulan (di luar internet rutin)
+  const MAKS_TELAT_DEMO = 30; // data demo: invoice pelanggan paling lama telat sekian hari (tidak ada tunggakan yang lebih tua dari ini)
   const PLAFON_BIAYA = 0.4; // sama dengan anggaran.js
   const PENYETUJU = ["CEO", "Head of Finance"];
   const DIVISI = [
@@ -192,32 +191,40 @@
       ],
     ],
   ];
-  // [nama, keterangan, kode nomor, jumlah min, jumlah maks]
-  const VENDOR = [
+  // Tagihan tetap bulanan (utang). Kantor, kendaraan, dan seluruh peralatan milik sendiri -> tidak ada vendor sewa.
+  // Gaji karyawan, PPh 21 & BPJS dicatat dari payroll (lihat susunDasar), bukan dari daftar ini.
+  // [pihak, keterangan, kode nomor, jumlah min, jumlah maks, tanggal terbit, jatuh tempo (hari setelah terbit)]
+  const TAGIHAN_TETAP = [
+    ["PLN (Listrik)", "Tagihan listrik kantor", "PLN", 3200000, 5800000, 3, 17],
+    ["PDAM (Air)", "Tagihan air kantor", "PDAM", 350000, 750000, 4, 16],
     [
-      "Rental Kamera & Lighting Medan",
-      "Sewa peralatan kamera & lighting",
-      "RKL",
-      1500000,
-      5000000,
+      "Penyedia Internet Kantor",
+      "Tagihan internet/WiFi bulanan",
+      "INET",
+      1200000,
+      1200000,
+      5,
+      10,
     ],
-    ["CV Cetak Mandiri", "Cetak materi promosi", "CM", 800000, 2500000],
-    ["Studio Sound Mandiri", "Sewa studio & audio", "SSM", 1000000, 3000000],
-    [
-      "Medan Trans Rent",
-      "Transport & mobil lokasi shooting",
-      "MTR",
-      800000,
-      2500000,
-    ],
-    ["Catering Dapur Ibu", "Konsumsi kru shooting", "CDI", 600000, 2000000],
-    ["Pilot Drone Freelance", "Jasa drone", "PDF", 1000000, 3000000],
-    ["Toko Alat Studio", "Perlengkapan studio", "TAS", 1500000, 4000000],
   ];
+  // Termin proyek: porsi DP mengikuti aturan di bd-data.js (min 50%); tenggat dihitung oleh tempoTermin()
+  const DP_PORSI = BDX && BDX.ATURAN ? BDX.ATURAN.dpMin : 0.5;
   const TERMIN = [
-    ["DP", 0.5, 7],
-    ["Pelunasan", 0.5, 30],
+    ["DP", DP_PORSI],
+    ["Pelunasan", 1 - DP_PORSI],
   ];
+  const dpTempoHari = () => (BDX && BDX.ATURAN ? BDX.ATURAN.dpTempoHari : 7);
+  const batasTempoPelunasan = (n) =>
+    BDX && BDX.batasTempo ? BDX.batasTempo(n) : 30;
+  // Jatuh tempo termin: DP = hari menang + batas DP. Pelunasan = hari proyek selesai + tempoHari (15–30 hari).
+  // Selama proyek belum selesai, tenggat pelunasan belum berlaku (diset ke depan supaya tidak tampil terlambat).
+  const tempoTermin = (d, nama) => {
+    if (nama === "DP") return tambahHari(d.tutup, dpTempoHari());
+    const th = batasTempoPelunasan(d.tempoHari);
+    return d.proyek === "selesai" && d.tglSelesai
+      ? tambahHari(d.tglSelesai, th)
+      : tambahHari(hariIni(), th);
+  };
 
   function genUP(up, y, m) {
     const r = rng(y * 7919 + m * 104729 + 101),
@@ -236,14 +243,12 @@
     });
 
     // --- invoice pelanggan (piutang) ---
-    const klienBulan = [];
     const nInv =
       INVOICE_PER_BULAN[0] +
       Math.floor(r() * (INVOICE_PER_BULAN[1] - INVOICE_PER_BULAN[0] + 1));
     for (let i = 0; i < nInv; i++) {
       const klien = pil(r, KLIEN),
         lay = pil(r, LAYANAN);
-      klienBulan.push(klien);
       const lines = [];
       lay[1].forEach((l, idx) => {
         if (idx > 0 && r() < 0.25) return;
@@ -288,9 +293,10 @@
           [off(jt - 8, jt + 8), 0.5, "Pelunasan"],
         );
       else {
-        // telat bayar: cicilan dulu (atau belum sama sekali), kebanyakan akhirnya dilunasi 2-6 minggu setelah jatuh tempo
+        // telat bayar: cicilan dulu (atau belum sama sekali), kebanyakan akhirnya dilunasi paling lama MAKS_TELAT_DEMO hari setelah jatuh tempo
         if (mode < 0.9) rencana.push([off(jt, jt + 10), 0.5, "Cicilan"]);
-        if (r() < 0.75) rencana.push([off(jt + 15, jt + 45), 1, "Pelunasan"]);
+        if (r() < 0.75)
+          rencana.push([off(jt + 10, jt + MAKS_TELAT_DEMO), 1, "Pelunasan"]);
       }
       let terbayar = 0;
       rencana.forEach(([dh, porsi, cat]) => {
@@ -307,68 +313,49 @@
         );
         terbayar += jml;
       });
+      // invoice yang sudah lewat jatuh tempo lebih dari MAKS_TELAT_DEMO hari tidak dibiarkan menunggak: dilunasi di rentang itu
+      if (terbayar < total && it.tempo < tambahHari(hi, -MAKS_TELAT_DEMO)) {
+        const terakhir = it.bayar.reduce(
+          (a, b) => (b.tgl > a ? b.tgl : a),
+          tgl,
+        );
+        let t = tambahHari(it.tempo, off(5, MAKS_TELAT_DEMO));
+        if (t < terakhir) t = terakhir;
+        it.bayar.push(
+          bayar(
+            t,
+            total - terbayar,
+            "Pelunasan",
+            r() < 0.85 ? "Transfer bank" : "QRIS",
+          ),
+        );
+        terbayar = total;
+      }
       up.items.push(it);
     }
 
-    // --- tagihan vendor (utang) ---
-    const deals = BDX
-      ? BDX.kontrak().filter((d) => !d.tutup || d.tutup <= batasBulan)
-      : [];
-    const nV =
-      VENDOR_PER_BULAN[0] +
-      Math.floor(r() * (VENDOR_PER_BULAN[1] - VENDOR_PER_BULAN[0] + 1));
-    for (let i = 0; i < nV; i++) {
-      const v = pil(r, VENDOR),
-        tgl = tg(1 + Math.floor(r() * 26)),
+    // --- tagihan tetap bulanan (utang): listrik, air, internet/WiFi ---
+    // Selalu dibayar sebelum jatuh tempo, jadi tidak ada tagihan tetap yang menunggak.
+    TAGIHAN_TETAP.forEach(([pihak, ket, kode, lo, hiJml, hTerbit, jtTetap]) => {
+      const tgl = tg(hTerbit),
+        jumlah = lo === hiJml ? lo : bulatK(lo + r() * (hiJml - lo), 10000),
         it = {
           id: uid(),
           tipe: "utang",
-          pihak: v[0],
-          no:
-            "INV-" +
-            v[2] +
-            "-" +
-            pad2(m + 1) +
-            String(10 + Math.floor(r() * 90)),
+          pihak,
+          no: "TGH-" + kode + "-" + y + pad2(m + 1),
           tgl,
-          tempo: tambahHari(tgl, 30),
-          jumlah: bulatK((v[3] + r() * (v[4] - v[3])) * SKALA_VENDOR, 50000),
-          ket: v[1],
+          tempo: tambahHari(tgl, jtTetap),
+          jumlah,
+          ket,
           oleh: FIN_ID,
           bayar: [],
         };
-      if (deals.length && r() < 0.4) {
-        const d = pil(r, deals);
-        Object.assign(it, { proyekId: d.id, proyekKlien: d.klien });
-      } else if (r() < 0.6) it.proyekKlien = pil(r, klienBulan);
-      if (it.proyekKlien) it.ket += " proyek " + it.proyekKlien;
-      const x = r();
-      const dh = x < 0.8 ? off(18, 34) : x < 0.9 ? off(3, 12) : null;
-      if (dh !== null && tambahHari(tgl, dh) <= hi)
-        it.bayar.push(
-          bayar(tambahHari(tgl, dh), it.jumlah, "Lunas", "Transfer bank"),
-        );
+      const tBayar = tambahHari(tgl, off(3, jtTetap - 2));
+      if (tBayar <= hi)
+        it.bayar.push(bayar(tBayar, jumlah, "Lunas", "Transfer bank"));
       up.items.push(it);
-    }
-    // internet kantor: tagihan rutin tiap bulan
-    const tgI = tg(5);
-    const inet = {
-      id: uid(),
-      tipe: "utang",
-      pihak: "Penyedia Internet Kantor",
-      no: "TGH-" + pad2(m + 1) + "-7781",
-      tgl: tgI,
-      tempo: tambahHari(tgI, 10),
-      jumlah: 1200000,
-      ket: "Tagihan internet bulanan",
-      oleh: FIN_ID,
-      bayar: [],
-    };
-    if (tambahHari(tgI, 7) <= hi)
-      inet.bayar.push(
-        bayar(tambahHari(tgI, 7), 1200000, "Lunas", "Transfer bank"),
-      );
-    up.items.push(inet);
+    });
   }
 
   // Deal "Menang" di pipeline BD -> tagihan per termin (DP + pelunasan). Mengubah `up` di tempat; true jika ada perubahan.
@@ -379,6 +366,30 @@
     for (let k = 0; k < i; k++) sisa -= hitung(k);
     return sisa;
   };
+  // Rencana pembayaran satu termin (acak tetap per deal). Aturan:
+  //  - DP wajib masuk (min 50% dari nilai kontrak) paling lambat batas DP (default 7 hari) setelah deal menang.
+  //  - Pelunasan baru dibayar setelah proyek selesai: 85% tepat waktu (maks 15–30 hari setelah selesai), 15% telat 1–10 hari.
+  // null = belum ada pembayaran yang direncanakan (mis. proyek belum selesai).
+  const rencanaBayarTermin = (d, nama, i) => {
+    const rr = rng(d.id * 131 + i * 17 + 5),
+      metode = rr() < 0.85 ? "Transfer bank" : "QRIS",
+      jml = jumlahTermin(d, i);
+    if (nama === "DP")
+      return {
+        t: tambahHari(d.tutup, 1 + Math.floor(rr() * dpTempoHari())),
+        jml,
+        cat: "DP",
+        metode,
+      };
+    if (d.proyek !== "selesai" || !d.tglSelesai) return null;
+    const th = batasTempoPelunasan(d.tempoHari),
+      tepat = rr() < 0.85,
+      t = tepat
+        ? tambahHari(d.tglSelesai, 2 + Math.floor(rr() * (th - 1)))
+        : tambahHari(d.tglSelesai, th + 1 + Math.floor(rr() * 10));
+    return { t, jml, cat: "Lunas", metode };
+  };
+
   function sinkronBD(up) {
     if (!BDX) return false;
     const dibayar = (it) => (it.bayar || []).reduce((a, b) => a + b.jumlah, 0);
@@ -399,40 +410,14 @@
     });
     up.abaikan = up.abaikan.filter((k) => ids.has(+k.split(":")[0]));
     deals.forEach((d) =>
-      TERMIN.forEach(([nama, , hari], i) => {
-        const it = up.items.find(
+      TERMIN.forEach(([nama], i) => {
+        let it = up.items.find(
           (x) => x.tipe === "piutang" && x.dealId === d.id && x.termin === nama,
         );
         const ket = d.layanan + " — " + nama;
         if (!it) {
           if (up.abaikan.includes(d.id + ":" + nama)) return;
-          const rr = rng(d.id * 131 + i * 17 + 5),
-            jml = jumlahTermin(d, i),
-            bayar = [],
-            pay = (t, j, c) =>
-              bayar.push({
-                id: uid(),
-                tgl: t,
-                jumlah: j,
-                metode: rr() < 0.85 ? "Transfer bank" : "QRIS",
-                cat: c,
-                oleh: FIN_ID,
-              });
-          if (nama === "DP") {
-            const ok = rr() < 0.9,
-              t = tambahHari(d.tutup, 1 + Math.floor(rr() * 8));
-            if (ok && t <= hi) pay(t, jml, "DP");
-          } else {
-            const x = rr();
-            if (x < 0.6) {
-              const t = tambahHari(d.tutup, hari - 5 + Math.floor(rr() * 15));
-              if (t <= hi) pay(t, jml, "Lunas");
-            } else if (x < 0.75) {
-              const t = tambahHari(d.tutup, hari + Math.floor(rr() * 10));
-              if (t <= hi) pay(t, Math.round(jml / 2 / 1000) * 1000, "Cicilan");
-            }
-          }
-          up.items.push({
+          it = {
             id: uid(),
             tipe: "piutang",
             pihak: d.klien,
@@ -444,21 +429,49 @@
               "-" +
               (nama === "DP" ? "DP" : "PL"),
             tgl: d.tutup,
-            tempo: tambahHari(d.tutup, hari),
-            jumlah: jml,
+            tempo: tempoTermin(d, nama),
+            jumlah: jumlahTermin(d, i),
             ppn: 0,
             ket,
             oleh: FIN_ID,
             dealId: d.id,
             termin: nama,
-            bayar,
-          });
+            tempoOtomatis: true, // tempo mengikuti aturan BD (selesai + 15–30 hari) sampai diubah manual
+            bayar: [],
+          };
+          up.items.push(it);
           ubah = true;
         } else {
           const jml = Math.max(jumlahTermin(d, i), dibayar(it));
           if (it.pihak !== d.klien || it.jumlah !== jml || it.ket !== ket) {
             Object.assign(it, { pihak: d.klien, jumlah: jml, ket });
             ubah = true;
+          }
+          if (it.tempoOtomatis) {
+            const tp = tempoTermin(d, nama);
+            if (it.tempo !== tp) {
+              it.tempo = tp;
+              ubah = true;
+            }
+          }
+        }
+        // pembayaran simulasi: dicatat sekali, begitu tanggal rencananya tiba
+        if (!it.simBayar) {
+          const p = rencanaBayarTermin(d, nama, i);
+          if (p && p.t <= hi) {
+            const sisaIt = it.jumlah - dibayar(it);
+            if (sisaIt > 0) {
+              it.bayar.push({
+                id: uid(),
+                tgl: p.t,
+                jumlah: Math.min(p.jml, sisaIt),
+                metode: p.metode,
+                cat: p.cat,
+                oleh: FIN_ID,
+              });
+              ubah = true;
+            }
+            it.simBayar = true;
           }
         }
       }),
@@ -469,16 +482,21 @@
   // ====================================================================================================
   // 2. SEED: ANGGARAN (tiap divisi punya pengajuan tiap bulan; Creative selalu per proyek; Lead ikut mengajukan)
   // ====================================================================================================
-  // [judul, kategori, jumlah min, jumlah maks]
+  // Anggaran per divisi. [judul, kategori, jumlah min, jumlah maks]
+  // Kantor, kendaraan, dan peralatan milik sendiri: tidak ada pos sewa kantor/alat. Listrik, air, internet = tagihan tetap (bukan anggaran).
+  // Creative: nominal dihitung dari plafon proyek (tanpa min/maks) dan selalu terkait proyek klien.
   const POLA = {
     Creative: [
-      ["Sewa lensa & lighting", "Peralatan"],
-      ["Transport & akomodasi shooting", "Perjalanan"],
-      ["Honor fotografer/videografer freelance", "Penggajian"],
-      ["Sewa studio & drone", "Sewa & Lisensi"],
+      ["Sewa area lokasi shooting (di luar)", "Sewa & Lisensi"],
+      ["Transport & akomodasi shooting luar kota", "Perjalanan"],
+      ["Perizinan lokasi & retribusi shooting luar", "Lainnya"],
       ["Konsumsi kru shooting", "Operasional"],
-      ["Properti & backdrop", "Peralatan"],
+      ["Honor fotografer/videografer freelance", "Penggajian"],
       ["Jasa editor freelance (kejar tayang)", "Penggajian"],
+      [
+        "Bahan habis pakai produksi (baterai, memory card, gaffer)",
+        "Peralatan",
+      ],
       ["Lisensi musik & stock footage", "Sewa & Lisensi"],
     ],
     "Business Development": [
@@ -502,10 +520,10 @@
     ],
     IT: [
       ["Lisensi software editing", "Sewa & Lisensi", 2000000, 4000000],
-      ["Peralatan komputer & storage", "Peralatan", 2500000, 6000000],
+      ["Hosting server & domain", "Sewa & Lisensi", 800000, 2000000],
       ["Pelatihan keamanan data", "Pelatihan", 1000000, 2500000],
-      ["Internet & hosting server", "Operasional", 1000000, 2500000],
-      ["Perbaikan & maintenance perangkat", "Operasional", 700000, 1800000],
+      ["Servis & perawatan komputer/perangkat", "Operasional", 700000, 1800000],
+      ["Pemeliharaan jaringan & backup data", "Operasional", 500000, 1500000],
     ],
     Finance: [
       ["Dana cadangan gaji & tunjangan", "Penggajian", 4000000, 8000000],
@@ -515,13 +533,25 @@
       ["Biaya administrasi bank & transaksi", "Operasional", 300000, 900000],
     ],
     Umum: [
-      ["Sewa kantor, listrik & air", "Operasional", 3000000, 6000000],
+      ["Perawatan & perbaikan kecil kantor", "Operasional", 1000000, 3000000],
+      [
+        "Servis, pajak & BBM kendaraan operasional",
+        "Operasional",
+        1200000,
+        3000000,
+      ],
       ["ATK & perlengkapan kantor", "Operasional", 500000, 1500000],
       ["Kebersihan & pemeliharaan kantor", "Operasional", 600000, 1500000],
       ["Konsumsi & pantry kantor", "Operasional", 700000, 1800000],
       ["Kebutuhan umum lainnya", "Lainnya", 500000, 1500000],
     ],
   };
+  // Pos Creative yang hanya muncul di bulan yang ada shooting di luar (dibiayai dari anggaran divisi Creative)
+  const POLA_LUAR = [
+    "Sewa area lokasi shooting (di luar)",
+    "Transport & akomodasi shooting luar kota",
+    "Perizinan lokasi & retribusi shooting luar",
+  ];
   const ALASAN_TOLAK = [
     "Anggaran bulan ini terbatas, ajukan lagi bulan depan",
     "Gunakan sumber daya internal dulu",
@@ -579,20 +609,40 @@
       const butuhLead = dv === "Creative" && !!leads.length;
       const butuh = dv === "Creative" ? 3 : 2;
       let butuhOk = true;
-      const mulai = Math.floor(r() * pola.length),
+      // Creative: biaya sewa area & transport luar kota hanya di bulan yang ada shooting di luar
+      const luarPola =
+          dv === "Creative" ? pola.filter((p) => POLA_LUAR.includes(p[0])) : [],
+        biasaPola = pola.filter((p) => !luarPola.includes(p)),
+        shootLuar = luarPola.length > 0 && r() < 0.55,
+        daftarPola = shootLuar ? [...luarPola, ...biasaPola] : biasaPola;
+      const mulai = shootLuar
+          ? Math.floor(r() * luarPola.length)
+          : Math.floor(r() * daftarPola.length),
         off = Math.floor(r() * pool.length);
       for (let k = 0; k < butuh; k++) {
-        const [judul, kategori, lo, hi] = pola[(mulai + k) % pola.length];
+        const [judul, kategori, lo, hi] =
+          daftarPola[(mulai + k) % daftarPola.length];
+        const hari = 1 + Math.floor(r() * 20);
         let jumlah,
           deal = null;
+        // proyek baru hanya dianggarkan setelah DP min 50% masuk (tanggal DP mengikuti rencanaBayarTermin)
+        const dpMasuk = (d) =>
+          rencanaBayarTermin(d, "DP", 0).t <= tglHari(hari);
         if (dv === "Creative") {
           jumlah = Math.max(
             300000,
             lantai(jatahCreative * (0.6 + r() * 0.7), 50000),
           );
-          let layak = kontrakBulan.filter((d) => sisaDeal(d) >= jumlah);
+          let layak = kontrakBulan.filter(
+            (d) => dpMasuk(d) && sisaDeal(d) >= jumlah,
+          );
           if (!layak.length)
-            layak = semuaKontrak.filter((d) => sisaDeal(d) >= 300000);
+            // bulan sebelum proyek ada di pipeline: pakai proyek yang DP-nya sudah masuk per hari ini
+            layak = semuaKontrak.filter(
+              (d) =>
+                rencanaBayarTermin(d, "DP", 0).t <= hariIni() &&
+                sisaDeal(d) >= 300000,
+            );
           if (!layak.length) continue; // semua plafon proyek habis
           deal = layak[Math.floor(r() * layak.length)];
           jumlah = Math.min(jumlah, lantai(sisaDeal(deal), 50000));
@@ -617,7 +667,6 @@
               ? "disetujui"
               : "ditolak";
         if (status === "disetujui") butuhOk = false;
-        const hari = 1 + Math.floor(r() * 20);
         const it = {
           id: uid(),
           judul,
@@ -625,7 +674,9 @@
           kategori,
           periode: per,
           jumlah,
-          catatan: "",
+          catatan: POLA_LUAR.includes(judul)
+            ? "Shooting di luar: biaya dari anggaran divisi Creative"
+            : "",
           status,
           oleh,
           alasan: "",
@@ -1387,6 +1438,7 @@
       });
     sinkronBD(up);
     store.set("utangpiutang", up);
+    if (BDX && BDX.sinkronProyek) BDX.sinkronProyek(); // DP sudah masuk -> proyek BD naik ke "berjalan"
 
     let ang = muat("anggaran", () => ({
       ver: VERSI,

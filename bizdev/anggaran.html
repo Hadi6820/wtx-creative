@@ -12,7 +12,7 @@
     />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <title>Anggaran · WTX Creative</title>
+    <title>Anggaran · WTX Business Development</title>
     <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
     <link
       href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
@@ -26,8 +26,8 @@
     data-page="anggaran"
     data-nav="anggaran"
     data-base="../"
-    data-divisi="Creative"
-    data-tinjau="tidak"
+    data-divisi="Business Development"
+    data-tinjau="ya"
   >
     <div class="app">
       <aside class="side" id="side"></aside>
@@ -38,7 +38,7 @@
             <div>
               <h1>Anggaran</h1>
               <div class="meta" id="sub">
-                Ajukan dan pantau penggunaan anggaran tim kreatif
+                Ajukan dan pantau anggaran operasional tim Business Development
               </div>
             </div>
             <div class="acts">
@@ -69,9 +69,11 @@
           </section>
           <div>
             <section class="panel">
-              <h3 id="divTitle">Penggunaan per divisi</h3>
-              <div class="meta" style="margin: -8px 0 6px">
-                Hanya anggaran yang sudah disetujui
+              <h3 id="divTitle">
+                Anggaran bulanan divisi Business Development
+              </h3>
+              <div class="meta" id="divSub" style="margin: -8px 0 6px">
+                Pagu bulanan BD vs anggaran yang sudah disetujui
               </div>
               <div id="divChart"></div>
             </section>
@@ -143,6 +145,7 @@
     <script src="assets/js/sidebar.js"></script>
     <script src="../hris/assets/js/hris.js"></script>
     <script src="../bizdev/assets/js/bd-data.js"></script>
+    <script src="../finance/assets/js/keuangan-data.js"></script>
     <script src="../finance/assets/js/anggaran.js"></script>
   </body>
 </html>

@@ -20,7 +20,7 @@
     />
     <link rel="stylesheet" href="assets/css/hris.css" />
   </head>
-  <body data-page="anggaran" data-base="../" data-jurnal="on">
+  <body data-page="anggaran" data-base="../" data-jurnal="on" data-divisi="HR">
     <div class="app">
       <aside class="side" id="side"></aside>
       <div class="main fx-page" id="main">
@@ -30,7 +30,7 @@
             <div>
               <h1>Anggaran</h1>
               <div class="meta" id="sub">
-                Susun, ajukan, dan pantau penggunaan anggaran divisi
+                Ajukan dan pantau anggaran operasional divisi HR
               </div>
             </div>
             <div class="acts">
@@ -61,9 +61,9 @@
           </section>
           <div>
             <section class="panel">
-              <h3 id="divTitle">Penggunaan per divisi</h3>
-              <div class="meta" style="margin: -8px 0 6px">
-                Hanya anggaran yang sudah disetujui
+              <h3 id="divTitle">Anggaran bulanan divisi HR</h3>
+              <div class="meta" id="divSub" style="margin: -8px 0 6px">
+                Pagu bulanan HR vs anggaran yang sudah disetujui
               </div>
               <div id="divChart"></div>
             </section>

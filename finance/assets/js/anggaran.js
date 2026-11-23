@@ -1,4 +1,6 @@
-// Halaman Anggaran: menyusun, mengajukan, menyetujui, dan memantau penggunaan anggaran per divisi.
+// Halaman Anggaran: menyusun, mengajukan, menyetujui, dan memantau anggaran bulanan per divisi.
+// Tiap divisi punya pagu anggaran bulanan (PAGU_BULANAN). Panel "Anggaran bulanan per divisi" membandingkan pagu dengan
+// anggaran yang disetujui dan yang sudah terpakai; pengajuan/persetujuan yang melewati pagu diberi peringatan.
 // Urutan script: payroll.js, auth.js, sidebar.js, hris.js, bd-data.js, keuangan-data.js, anggaran.js
 // Memakai dari file lain: EMP, TODAY, BLN, MIN_YEAR, rp(), fmtD(), inisial(), $() (payroll.js/sidebar.js)
 //                         store, esc(), pad2(), tglKey(), parseTgl() (hris.js)
@@ -8,6 +10,16 @@
 //      PLAFON_BIAYA x nilai kontrak (peringatan jika pengajuan melebihi plafon). Satu-satunya jenis untuk divisi Creative.
 //   2. UMUM / operasional divisi (rekrutmen, lisensi, entertain, dll) tanpa proyek: boleh untuk semua divisi SELAIN Creative.
 //   Alur: draf -> diajukan -> disetujui/ditolak (CEO / Finance) -> pemakaian dicatat per proyek.
+//   Syarat proyek: anggaran proyek baru hanya bisa diajukan kalau DP minimal 50% sudah dibayar klien (aturan di bd-data.js).
+//   Portal Creative (<body data-portal="creative" data-divisi="Creative">): panel "Proyek klien berjalan" hanya ada di sini; halaman hanya
+//   menampilkan divisi Creative; pengajuan oleh tim Creative disetujui/ditolak Creative Director atau CEO, dan dipotong dari anggaran divisi Creative.
+//   Portal Business Development (<body data-divisi="Business Development">): hanya divisi BD, tanpa panel proyek klien; anggaran operasional
+//   divisi diajukan oleh tim BD dan hanya bisa disetujui/ditolak oleh Business Development Manager atau CEO.
+//   Portal HRIS (<body data-divisi="HR">): hanya divisi HR, tanpa panel proyek klien; anggaran operasional divisi diajukan oleh tim HR dan
+//   disetujui/ditolak oleh penyetuju umum (CEO / Head of Finance).
+//   Halaman Finance (<body data-divisi="Finance" data-panel-divisi="semua">): daftar anggaran khusus divisi Finance (diajukan tim Finance,
+//   disetujui/ditolak Head of Finance atau CEO), tanpa panel proyek klien. Panel "Anggaran bulanan per divisi" tetap menampilkan SEMUA divisi
+//   (pagu, disetujui, terpakai) supaya Finance bisa melacak penggunaan anggaran tiap divisi.
 // Tambahkan <script src="../bizdev/assets/js/bd-data.js"></script> setelah hris.js dan sebelum file ini.
 (() => {
   // ---------- Pengaturan (ubah di sini) ----------
@@ -32,9 +44,25 @@
   ];
   // Jabatan (sesuai kolom "jabatan" di EMP) yang boleh menyetujui/menolak pengajuan
   const PENYETUJU = ["CEO", "Head of Finance"];
+  // Pengajuan divisi Creative (anggaran proyek klien) disetujui/ditolak oleh jabatan ini, bukan Finance
+  const PENYETUJU_CREATIVE = ["Creative Director", "CEO"];
+  // Pengajuan divisi Business Development: hanya dua jabatan ini (sesuai kolom "jabatan" di EMP)
+  const PENYETUJU_BD = ["Business Development Manager", "CEO"];
   // false = pengaju tidak boleh menyetujui pengajuannya sendiri (pemisahan tugas)
   const BOLEH_SETUJUI_SENDIRI = false;
+  // Akun IT punya akses penuh untuk pengecekan sistem (lihat adalahIT). true = IT juga boleh menyetujui pengajuannya sendiri;
+  // ubah ke false sebelum dipakai sungguhan supaya pemisahan tugas berlaku untuk semua akun.
+  const IT_BOLEH_SETUJUI_SENDIRI = true;
   const BATAS_WASPADA = 80; // % penggunaan yang mulai ditandai kuning
+  // Pagu anggaran bulanan per divisi (Rp). Nilai di bawah masih contoh: sesuaikan dengan kebijakan perusahaan.
+  const PAGU_BULANAN = {
+    Creative: 5000000,
+    "Business Development": 6000000,
+    HR: 8000000,
+    IT: 7000000,
+    Finance: 10000000,
+    Umum: 7000000,
+  };
   const PLAFON_BIAYA = 0.4; // plafon biaya produksi proyek = 40% dari nilai kontrak
   const BDX = window.BD || null; // null = bd-data.js belum dimuat -> tidak ada sinkron
   // Tombol "+ Ajukan anggaran" di panel proyek klien hanya muncul di portal Creative.
@@ -42,6 +70,14 @@
   const PORTAL_CREATIVE =
     document.body.dataset.portal === "creative" ||
     /(^|\/)creative(\/|$)/i.test(location.pathname);
+  // <body data-divisi="Creative">: halaman hanya menampilkan satu divisi (filter, form, dan panel dikunci ke divisi itu)
+  const DIV_KUNCI = DIVISI.includes(document.body.dataset.divisi)
+    ? document.body.dataset.divisi
+    : null;
+  // <body data-tinjau="tidak">: halaman ini tidak menampilkan aksi setujui/tolak
+  const TINJAU = document.body.dataset.tinjau !== "tidak";
+  // <body data-panel-divisi="semua">: panel anggaran bulanan menampilkan semua divisi walau halaman terkunci ke satu divisi (halaman Finance)
+  const PANEL_SEMUA = document.body.dataset.panelDivisi === "semua";
 
   const STATUS = {
     draft: ["Draf", "t-mut"],
@@ -79,6 +115,18 @@
   const warna = (p) => (p >= 100 ? "bad" : p >= BATAS_WASPADA ? "warn" : "");
   const bar = (p) =>
     `<div class="fx-bar" role="progressbar" aria-valuenow="${Math.min(p, 100)}" aria-valuemin="0" aria-valuemax="100"><i class="${warna(p)}" style="width:${Math.min(p, 100)}%"></i></div>`;
+  // Pagu bulanan sebuah divisi, dan total anggaran divisi pada satu periode (YYYY-MM)
+  const paguBulan = (div) => PAGU_BULANAN[div] || 0;
+  const totalDivisi = (div, periode, statuses, kecualiId) =>
+    db.items
+      .filter(
+        (x) =>
+          x.divisi === div &&
+          x.periode === periode &&
+          x.id !== kecualiId &&
+          statuses.includes(x.status),
+      )
+      .reduce((a, x) => a + x.jumlah, 0);
   const divisiDefault = (jabatan) => {
     // Tidak ada divisi "Production": Production Manager, Post-Production, fotografer, videografer, editor = Creative
     if (/Photographer|Videographer|Editor|Creative|Production/.test(jabatan))
@@ -102,18 +150,54 @@
       null
     : null;
   const AKU = USER ? USER.id : null; // id pegawai yang login (null = tidak dikenali)
+  // IT = akses penuh: boleh mengajukan di portal divisi mana pun, menyetujui/menolak pengajuan divisi mana pun, dan mengelola pengajuan siapa pun.
+  // Dikenali dari jabatan pegawai atau role/divisi akun login. Akun yang tidak terdaftar di EMP tetap hanya bisa melihat.
+  const adalahIT =
+    !!_u &&
+    [USER && USER.jabatan, _u.role, _u.divisi, _u.jabatan].some(
+      (x) =>
+        /(^|\W)IT(\W|$)/.test(String(x || "")) ||
+        String(x || "")
+          .trim()
+          .toLowerCase() === "it",
+    );
 
   // Anggaran umum (tanpa proyek) boleh diajukan semua divisi kecuali Creative (Creative hanya per proyek)
-  const bolehUmum = () => !!USER && divisiDefault(USER.jabatan) !== "Creative";
+  // Portal Creative: hanya anggaran proyek klien (tidak ada anggaran umum)
+  const bolehUmum = () =>
+    !!USER && !PORTAL_CREATIVE && divisiDefault(USER.jabatan) !== "Creative";
 
-  const adalahPenyetuju = () => !!USER && PENYETUJU.includes(USER.jabatan);
-  // Menyetujui/menolak: hanya jabatan di PENYETUJU (CEO, Finance Dept)
+  // Penyetuju tergantung divisi pengajuan: Creative -> Creative Director / CEO; BD -> Business Development Manager / CEO; divisi lain -> CEO / Head of Finance
+  const jabatanPenyetuju = (div, jabatan) => {
+    if (div === "Creative") return PENYETUJU_CREATIVE.includes(jabatan);
+    if (div === "Business Development") return PENYETUJU_BD.includes(jabatan);
+    return PENYETUJU.includes(jabatan);
+  };
+  const adalahPenyetuju = (it) =>
+    TINJAU &&
+    !!USER &&
+    !!it &&
+    (adalahIT || jabatanPenyetuju(it.divisi, USER.jabatan || ""));
+  // Menyetujui/menolak: hanya penyetuju divisi pengajuan itu, dan bukan pengajunya sendiri
   const bolehSetuju = (it) =>
-    adalahPenyetuju() && (BOLEH_SETUJUI_SENDIRI || it.oleh !== AKU);
+    adalahPenyetuju(it) &&
+    (BOLEH_SETUJUI_SENDIRI ||
+      (adalahIT && IT_BOLEH_SETUJUI_SENDIRI) ||
+      it.oleh !== AKU);
   // Mengubah isi, mengajukan, menarik, dan menghapus pengajuan: hanya orang yang mengajukan (pembuat)
-  const bolehKelola = (it) => AKU !== null && it.oleh === AKU;
+  const bolehKelola = (it) => AKU !== null && (it.oleh === AKU || adalahIT);
+  // Mengajukan anggaran baru: pegawai terdaftar; di halaman yang terkunci ke satu divisi (Creative, BD) hanya pegawai divisi itu
+  const bolehAjukan = () =>
+    AKU !== null &&
+    (adalahIT || !DIV_KUNCI || divisiDefault(USER.jabatan) === DIV_KUNCI);
+  const pesanBukanDivisi = () =>
+    "Anggaran divisi " +
+    DIV_KUNCI +
+    " hanya bisa diajukan oleh tim " +
+    DIV_KUNCI +
+    ".";
   // Mencatat pemakaian anggaran yang sudah disetujui: pengaju anggaran tersebut atau penyetuju
-  const bolehPakai = (it) => bolehKelola(it) || adalahPenyetuju();
+  const bolehPakai = (it) => bolehKelola(it) || adalahPenyetuju(it);
 
   // ---------- Data ----------
   // db = { items: [{id, judul, divisi, kategori, periode:"YYYY-MM", jumlah, catatan, status, oleh, alasan, log:[]}],
@@ -155,14 +239,24 @@
   }
 
   // ---------- Panel: proyek klien berjalan ----------
-  const panelKlien = document.createElement("section");
-  panelKlien.className = "panel kb-panel";
-  panelKlien.innerHTML = `<div class="kb-head"><h3>Proyek klien berjalan</h3><small class="meta" id="kbRingkas"></small></div><div id="kbBody" class="fx-scroll"></div>`;
-  $("#stats").insertAdjacentElement("afterend", panelKlien);
-  if (BDX) BDX.pasangGayaKeuangan();
+  // Hanya ada di portal Creative (halaman Finance tidak menampilkan proyek klien berjalan)
+  if (PORTAL_CREATIVE) {
+    const panelKlien = document.createElement("section");
+    panelKlien.className = "panel kb-panel";
+    panelKlien.innerHTML = `<div class="kb-head"><h3>Proyek klien berjalan</h3><small class="meta" id="kbRingkas"></small></div><div class="meta" style="margin:-4px 0 8px">Pengajuan dari tim Creative, disetujui Creative Director atau CEO, dan memakai anggaran bulanan divisi Creative.</div><div id="kbBody" class="fx-scroll"></div>`;
+    $("#stats").insertAdjacentElement("afterend", panelKlien);
+    if (BDX) BDX.pasangGayaKeuangan();
+  }
   const plafonDeal = (d) => Math.round(d.nilai * PLAFON_BIAYA);
+  // Proyek baru boleh dianggarkan hanya kalau DP min 50% sudah masuk (BD.statusBayar). Tanpa bd-data versi baru: tidak dibatasi.
+  const statusDP = (d) => (BDX && BDX.statusBayar ? BDX.statusBayar(d) : null);
+  const dpOkDeal = (d) => {
+    const s = statusDP(d);
+    return !s || s.dpOk;
+  };
 
   function renderKlien() {
+    if (!PORTAL_CREATIVE) return;
     if (!BDX) {
       $("#kbBody").innerHTML =
         `<p class="meta">Modul Business Development belum dimuat. Tambahkan bd-data.js di halaman ini.</p>`;
@@ -192,12 +286,14 @@
           const plafon = plafonDeal(d),
             pct = plafon ? Math.round((diajukan / plafon) * 100) : 0;
           // Hanya portal Creative yang boleh mengajukan anggaran dari sini
-          const tombolAjukan = PORTAL_CREATIVE
-            ? `<button class="kb-btn" type="button" data-ajukan="${d.id}"${AKU === null ? " disabled" : ""}>+ Ajukan anggaran</button>`
-            : "";
+          const sb = statusDP(d),
+            dpOk = dpOkDeal(d),
+            tombolAjukan = PORTAL_CREATIVE
+              ? `<button class="kb-btn" type="button" data-ajukan="${d.id}"${!bolehAjukan() || !dpOk ? " disabled" : ""}${dpOk ? "" : ' title="DP minimal 50% belum masuk"'}>+ Ajukan anggaran</button>`
+              : "";
           return `<div class="kb-proj">
             <div class="kb-ph">
-              <span><b>${esc(d.klien)}</b><small>${esc(d.layanan)} · kontrak ${rp(d.nilai)} · plafon biaya ${rp(plafon)}</small></span>
+              <span><b>${esc(d.klien)}</b><small>${esc(d.layanan)} · kontrak ${rp(d.nilai)} · plafon biaya ${rp(plafon)}</small>${sb ? `<small><span class="kb-tag ${sb.dpOk ? "hijau" : "kuning"}">${esc(sb.label)}</span>${sb.dpOk ? "" : " · DP baru " + rp(sb.dibayar) + " dari min " + rp(sb.dpMin)}</small>` : ""}</span>
               ${tombolAjukan}
             </div>
             <div class="kb-bar">${bar(pct)}</div>
@@ -220,7 +316,7 @@
   // ---------- State tampilan ----------
   let pY = TODAY.getFullYear(),
     pM = TODAY.getMonth(), // -1 = semua bulan
-    fDiv = "semua",
+    fDiv = DIV_KUNCI || "semua",
     fSt = "semua",
     curId = null,
     editId = null;
@@ -246,11 +342,13 @@
     for (let y = TODAY.getFullYear() + 1; y >= MIN_YEAR; y--)
       ys += `<option value="${y}"${y === pY ? " selected" : ""}>${y}</option>`;
     $("#selY").innerHTML = ys;
-    $("#selDiv").innerHTML =
-      `<option value="semua">Semua divisi</option>` +
-      DIVISI.map(
-        (d) => `<option${d === fDiv ? " selected" : ""}>${esc(d)}</option>`,
-      ).join("");
+    $("#selDiv").innerHTML = DIV_KUNCI
+      ? `<option selected>${esc(DIV_KUNCI)}</option>`
+      : `<option value="semua">Semua divisi</option>` +
+        DIVISI.map(
+          (d) => `<option${d === fDiv ? " selected" : ""}>${esc(d)}</option>`,
+        ).join("");
+    $("#selDiv").disabled = !!DIV_KUNCI;
   }
 
   function renderTabs() {
@@ -332,15 +430,60 @@
       `<p class="meta">Belum ada anggaran pada filter ini. Klik “Susun anggaran” untuk membuat.</p>`;
   }
 
+  // Anggaran bulanan per divisi: pagu (batas) vs anggaran disetujui vs terpakai. Panel selalu memakai data semua divisi untuk periode
+  // yang dipilih (tidak ikut filter daftar). Portal yang terkunci ke satu divisi hanya menampilkan divisinya, kecuali data-panel-divisi="semua"
+  // (Finance): semua divisi + baris total. "Semua bulan" = pagu setahun (12 bulan).
   function renderDivisi() {
-    const ok = dasar().filter((i) => i.status === "disetujui");
-    $("#divChart").innerHTML = DIVISI.map((d) => {
-      const it = ok.filter((i) => i.divisi === d),
-        total = it.reduce((a, i) => a + i.jumlah, 0),
-        pk = it.reduce((a, i) => a + terpakai(i.id), 0),
-        pct = total ? Math.round((pk / total) * 100) : 0;
-      return `<div class="fx-div"><div class="top2"><b>${esc(d)}</b><small>${total ? rp(pk) + " / " + rp(total) : "Belum ada anggaran"}</small></div>${total ? bar(pct) : bar(0)}</div>`;
-    }).join("");
+    const semuaBulan = pM < 0,
+      nBulan = semuaBulan ? 12 : 1,
+      periode = db.items.filter(dalamPeriode),
+      label = semuaBulan ? "Setahun " + pY : BLN[pM] + " " + pY,
+      tampilSemua = !DIV_KUNCI || PANEL_SEMUA,
+      daftar = tampilSemua ? DIVISI : [DIV_KUNCI];
+    const judul = $("#divTitle"),
+      sub = $("#divSub");
+    if (judul)
+      judul.textContent = tampilSemua
+        ? "Anggaran bulanan per divisi"
+        : "Anggaran bulanan divisi " + DIV_KUNCI;
+    if (sub)
+      sub.textContent =
+        label +
+        " · pagu " +
+        (semuaBulan ? "setahun" : "bulanan") +
+        " vs anggaran disetujui dan terpakai" +
+        (tampilSemua ? " · semua divisi" : "");
+    const baris = daftar.map((d) => {
+      const its = periode.filter((i) => i.divisi === d),
+        ok = its.filter((i) => i.status === "disetujui");
+      return {
+        nama: d,
+        pagu: paguBulan(d) * nBulan,
+        disetujui: ok.reduce((a, i) => a + i.jumlah, 0),
+        pk: ok.reduce((a, i) => a + terpakai(i.id), 0),
+        menunggu: its
+          .filter((i) => i.status === "diajukan")
+          .reduce((a, i) => a + i.jumlah, 0),
+      };
+    });
+    const kartu = ({ nama, pagu, disetujui, pk, menunggu }) => {
+      const pD = pagu ? Math.round((disetujui / pagu) * 100) : 0,
+        pP = pagu ? Math.round((pk / pagu) * 100) : 0;
+      if (!pagu)
+        return `<div class="fx-div"><div class="top2"><b>${esc(nama)}</b><small>Pagu belum diatur</small></div><small class="meta" style="display:block;margin-top:4px">Disetujui ${rp(disetujui)} · terpakai ${rp(pk)}</small></div>`;
+      return `<div class="fx-div"><div class="top2"><b>${esc(nama)}</b><small>Pagu ${rp(pagu)}${semuaBulan ? " / tahun" : " / bulan"}</small></div>${bar(pD)}<small class="meta" style="display:block;margin:4px 0 6px">Disetujui ${rp(disetujui)} (${pD}%) · sisa pagu ${rpSigned(pagu - disetujui)}${menunggu ? " · menunggu " + rp(menunggu) : ""}</small>${bar(pP)}<small class="meta" style="display:block;margin-top:4px">Terpakai ${rp(pk)} (${pP}% dari pagu)${disetujui ? " · " + Math.round((pk / disetujui) * 100) + "% dari yang disetujui" : ""}</small></div>`;
+    };
+    const jml = (k) => baris.reduce((a, r) => a + r[k], 0);
+    $("#divChart").innerHTML =
+      (baris.length > 1
+        ? kartu({
+            nama: "Total semua divisi",
+            pagu: jml("pagu"),
+            disetujui: jml("disetujui"),
+            pk: jml("pk"),
+            menunggu: jml("menunggu"),
+          })
+        : "") + baris.map(kartu).join("");
   }
 
   function renderAll() {
@@ -380,7 +523,7 @@
             <div class="fx-err" id="detErr" aria-live="polite"></div>
             <div class="fx-acts"><button class="fx-btn d" data-act="tolak">Tolak</button><button class="fx-btn p" data-act="setuju">Setujui</button></div>
           </div>`
-        : it.status === "diajukan" && adalahPenyetuju()
+        : it.status === "diajukan" && adalahPenyetuju(it)
           ? `<div class="meta" style="margin-top:12px">Pengajuan milik sendiri tidak bisa disetujui sendiri; minta penyetuju lain.</div>`
           : "";
 
@@ -392,7 +535,7 @@
                 .map(
                   (p) =>
                     `<div class="fx-line"><span>${esc(p.ket)}<small>${fmtTgl(p.tgl)} · ${esc(namaEmp(p.oleh))}</small></span><b>${rp(p.jumlah)}</b>${
-                      p.oleh === AKU || adalahPenyetuju()
+                      p.oleh === AKU || adalahPenyetuju(it)
                         ? `<button class="fx-btn s d" data-act="hapus-pakai" data-pid="${p.id}" aria-label="Hapus pemakaian">Hapus</button>`
                         : "<span></span>"
                     }</div>`,
@@ -450,11 +593,16 @@
 
   // ---------- Form ----------
   function bukaForm(it, dealId) {
-    if (it ? !bolehKelola(it) : AKU === null) return;
-    const pilihan = BDX ? BDX.klienBerjalan() : [];
+    if (it ? !bolehKelola(it) : !bolehAjukan()) {
+      if (!it && AKU !== null) alert(pesanBukanDivisi());
+      return;
+    }
+    const hanyaUmum = !!DIV_KUNCI && DIV_KUNCI !== "Creative"; // portal divisi non-Creative: tanpa proyek klien
+    const pilihan =
+      BDX && !hanyaUmum ? BDX.klienBerjalan().filter(dpOkDeal) : [];
     if (!it && !pilihan.length && !bolehUmum())
       return alert(
-        "Belum ada klien berjalan. Divisi Creative hanya bisa mengajukan anggaran untuk proyek klien yang sudah Menang di Pipeline klien BD.",
+        "Belum ada proyek yang bisa dianggarkan. Divisi Creative hanya bisa mengajukan anggaran untuk proyek klien yang sudah Menang di Pipeline klien BD dan DP minimalnya 50% sudah dibayar.",
       );
     editId = it ? it.id : null;
     pasangFieldProyek();
@@ -480,9 +628,10 @@
     $("#fProyek").disabled = !!it; // proyek tidak diubah setelah diajukan
     $("#frmTitle").textContent = it ? "Ubah anggaran" : "Ajukan anggaran";
     $("#frmOleh").textContent = "Diajukan oleh: " + namaEmp(it ? it.oleh : AKU);
-    $("#fDivisi").innerHTML = DIVISI.map(
-      (d) => `<option>${esc(d)}</option>`,
-    ).join("");
+    $("#fDivisi").innerHTML = (DIV_KUNCI ? [DIV_KUNCI] : DIVISI)
+      .map((d) => `<option>${esc(d)}</option>`)
+      .join("");
+    $("#fDivisi").disabled = !!DIV_KUNCI;
     $("#fKategori").innerHTML = KATEGORI.map(
       (k) => `<option>${esc(k)}</option>`,
     ).join("");
@@ -492,9 +641,8 @@
       : d0
         ? "Biaya produksi — " + d0.klien
         : "";
-    $("#fDivisi").value = it
-      ? it.divisi
-      : divisiDefault((USER || {}).jabatan || "");
+    $("#fDivisi").value =
+      DIV_KUNCI || (it ? it.divisi : divisiDefault((USER || {}).jabatan || ""));
     $("#fKategori").value = it ? it.kategori : KATEGORI[0];
     $("#fPeriode").value = it
       ? it.periode
@@ -526,6 +674,21 @@
           "Pilih proyek klien. Divisi Creative hanya bisa mengajukan anggaran per proyek.",
         );
     } else {
+      const dealLama = editId
+        ? db.items.find((x) => x.id === editId).dealId
+        : null;
+      if (dealLama !== deal.id && !dpOkDeal(deal)) {
+        const s = statusDP(deal);
+        return err(
+          "DP proyek " +
+            deal.klien +
+            " belum mencapai 50% (baru " +
+            rp(s.dibayar) +
+            " dari minimal " +
+            rp(s.dpMin) +
+            "). Anggaran proyek bisa diajukan setelah DP masuk.",
+        );
+      }
       const sudah = db.items
         .filter(
           (x) =>
@@ -541,6 +704,24 @@
         return;
     }
     const ajukan = ev.submitter && ev.submitter.value === "ajukan";
+    if (ajukan) {
+      const divPilih = $("#fDivisi").value,
+        pagu = paguBulan(divPilih),
+        terikat = totalDivisi(
+          divPilih,
+          periode,
+          ["disetujui", "diajukan"],
+          editId,
+        );
+      if (
+        pagu &&
+        terikat + jumlah > pagu &&
+        !confirm(
+          `Total anggaran divisi ${divPilih} bulan ${perLabel(periode)} (${rp(terikat + jumlah)}) melebihi pagu bulanan ${rp(pagu)}. Tetap ajukan?`,
+        )
+      )
+        return;
+    }
     const data = {
       dealId: deal ? deal.id : null,
       klien: deal ? deal.klien : "",
@@ -552,8 +733,12 @@
       catatan: $("#fCatatan").value.trim(),
     };
     let it = editId && db.items.find((x) => x.id === editId);
-    if (it ? !bolehKelola(it) : AKU === null)
-      return err("Hanya pengaju yang bisa mengubah anggaran ini.");
+    if (it ? !bolehKelola(it) : !bolehAjukan())
+      return err(
+        it
+          ? "Hanya pengaju yang bisa mengubah anggaran ini."
+          : pesanBukanDivisi(),
+      );
     if (it) {
       Object.assign(it, data, { alasan: "" });
       catat(it, "Diubah");
@@ -604,6 +789,16 @@
       catat(it, "Ditarik ke draf");
     } else if (act === "setuju") {
       if (!bolehSetuju(it)) return;
+      const pagu = paguBulan(it.divisi),
+        sudahOk = totalDivisi(it.divisi, it.periode, ["disetujui"], it.id);
+      if (
+        pagu &&
+        sudahOk + it.jumlah > pagu &&
+        !confirm(
+          `Menyetujui ini membuat anggaran disetujui divisi ${it.divisi} bulan ${perLabel(it.periode)} menjadi ${rp(sudahOk + it.jumlah)}, melebihi pagu bulanan ${rp(pagu)}. Tetap setujui?`,
+        )
+      )
+        return;
       it.status = "disetujui";
       catat(it, "Disetujui");
     } else if (act === "tolak") {
@@ -651,7 +846,7 @@
       });
     } else if (act === "hapus-pakai") {
       const p = db.pakai.find((x) => x.id === el.dataset.pid);
-      if (!p || !(p.oleh === AKU || adalahPenyetuju())) return;
+      if (!p || !(p.oleh === AKU || adalahPenyetuju(it))) return;
       if (!confirm("Hapus pemakaian “" + p.ket + "”?")) return;
       db.pakai = db.pakai.filter((x) => x.id !== p.id);
     } else return;
@@ -680,6 +875,7 @@
 
   // ---------- Pasang event & mulai ----------
   $("#btnBaru").onclick = () => bukaForm(null);
+  if (AKU !== null && !bolehAjukan()) $("#btnBaru").disabled = true;
   if (AKU === null) {
     $("#btnBaru").disabled = true;
     $("#sub").textContent =
@@ -711,7 +907,22 @@
   });
   if ($("#sub") && AKU !== null)
     $("#sub").textContent =
-      "Pengajuan anggaran: biaya produksi per proyek klien, dan anggaran operasional/rekrutmen divisi (selain Creative)";
+      (!bolehAjukan()
+        ? "Anggaran divisi " +
+          DIV_KUNCI +
+          " diajukan oleh tim " +
+          DIV_KUNCI +
+          ". Halaman ini hanya bisa dilihat dan ditinjau oleh penyetuju."
+        : PORTAL_CREATIVE
+          ? "Ajukan anggaran proyek klien. Disetujui Creative Director atau CEO dan memakai anggaran bulanan divisi Creative"
+          : DIV_KUNCI === "Business Development"
+            ? "Ajukan anggaran operasional divisi Business Development. Disetujui Business Development Manager atau CEO dan memakai anggaran bulanan divisi BD"
+            : DIV_KUNCI === "Finance"
+              ? "Ajukan anggaran operasional divisi Finance. Disetujui Head of Finance atau CEO dan memakai anggaran bulanan divisi Finance"
+              : DIV_KUNCI === "HR"
+                ? "Ajukan anggaran operasional divisi HR. Disetujui Head of Finance atau CEO dan memakai anggaran bulanan divisi HR"
+                : "Susun, ajukan, dan pantau anggaran bulanan per divisi") +
+      (adalahIT ? " · Akses IT: penuh" : "");
 
   // Diagnosa: data kosong dan keuangan-data.js tidak dimuat di halaman ini -> beri tahu, jangan diam saja
   if (typeof KEU === "undefined" && !db.items.length) {
