@@ -1,5 +1,5 @@
 // Portal Pegawai = GATEWAY (di root, di luar folder hris).
-// Beranda -> menu pegawai (absensi, cuti, jadwal, laporan, reimbursement, pengaturan) atau masuk ke Portal HRIS / Creative / BizDev.
+// Beranda -> menu pegawai (absensi, cuti, jadwal, laporan, pengaturan) atau masuk ke Portal HRIS / Creative / BizDev.
 // Urutan script di portal.html: auth.js, payroll.js, hris.js, portal.js  (sidebar.js TIDAK dimuat; logikanya ada di file ini)
 // Dari payroll.js: EMP, absensi(), TODAY, BLN, HARI, MIN_YEAR, TELAT_LEWAT, dayStart(), isFuture(),
 //   hm(), durasi(), inisial(), statusTag(), rng(), rp(), statusSlip(), hitungSlip(), tagSlip(), bukaSlip(),
@@ -14,7 +14,6 @@ const MAINTENANCE = {
   absensi: false,
   cuti: false,
   laporan: false,
-  reimbursement: false,
 };
 const PESAN_MAINTENANCE =
   "Sistem sedang maintenance ya dek, manual aja dulu lapor ke HR";
@@ -62,7 +61,6 @@ const ICON = {
   leaf: '<path d="M5 21c0-9 5-15 14-16-1 9-6 14-14 16zM5 21l8-8"/>',
   chart: '<path d="M5 20V11M12 20V4M19 20v-7"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 0 1 1.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.559.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.894.149c-.424.07-.764.383-.929.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 0 1-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.398.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 0 1-.12-1.45l.527-.737c.25-.35.272-.806.108-1.204-.165-.397-.506-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.108-1.204l-.526-.738a1.125 1.125 0 0 1 .12-1.45l.773-.773a1.125 1.125 0 0 1 1.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894Z"/>',
-  receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   hris: '<path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/>',
   finance:
@@ -100,11 +98,6 @@ const VIEWS = {
     judul: "Laporan",
     sub: "Laporkan hasil kerja kamu",
     ikon: "chart",
-  },
-  reimbursement: {
-    judul: "Reimbursement",
-    sub: "Ajukan klaim biaya dan pantau statusnya",
-    ikon: "receipt",
   },
   pengaturan: { judul: "Pengaturan", sub: "Profil pegawai", ikon: "gear" },
 };
@@ -213,7 +206,6 @@ const RENDER = {
   cuti: renderCuti,
   jadwal: renderJadwal,
   laporan: renderLap,
-  reimbursement: renderReimbursement,
   pengaturan: renderPengaturan,
 };
 
@@ -263,7 +255,6 @@ function renderBeranda() {
       <div class="st"><span>Absensi hari ini</span><b>${stAbsen}</b></div>
       <div class="st"><span>Tugas hari ini</span><b>${t0 ? esc(t0) : "Libur"}</b></div>
       <div class="st"><span>Sisa cuti tahunan</span><b>${sisaCuti(portalMe.id)} hari</b></div>
-      <div class="st"><span>Reimbursement diproses</span><b>${rbMine().filter((c) => c.status === "diajukan" || c.status === "disetujui").length} klaim</b></div>
     </div>`;
 
   const kartu = (href, ikon, nama, desk) =>
@@ -698,203 +689,6 @@ fLap.onsubmit = (ev) => {
   msg.textContent = "Laporan terkirim. Kerja bagus! ✨";
   renderLap();
 };
-
-// ====================== REIMBURSEMENT ======================
-// Pegawai mengajukan klaim biaya kerja yang ditalangi dulu. Finance memeriksa, menyetujui, dan membayarnya
-// di hris/reimbursement.html. Data: store "reimburse" ({ ver, items[] }), kunci localStorage "hris_reimburse",
-// dipakai bersama halaman Finance. Pegawai hanya melihat dan mengajukan klaim atas namanya sendiri.
-const RB_KATEGORI = [
-  "Transport & parkir",
-  "Konsumsi & entertain",
-  "Peralatan kecil",
-  "Kesehatan",
-  "Perjalanan dinas",
-  "Lainnya",
-];
-const RB_BATAS_TANPA_BUKTI = 1000000; // klaim di atas nilai ini wajib mengisi no. nota / bukti
-const RB_MAKS_HARI_MUNDUR = 60; // transaksi lebih lama dari ini tidak bisa diklaim lewat portal
-const RB_STATUS = {
-  diajukan: ["Menunggu Finance", "t-warn"],
-  disetujui: ["Disetujui · menunggu dibayar", "t-acc"],
-  dibayar: ["Sudah dibayar", "t-ok"],
-  ditolak: ["Ditolak", "t-bad"],
-};
-const rbDb = () => {
-  const d = store.get("reimburse", null);
-  return d && Array.isArray(d.items) ? d : { ver: 5, items: [], simBulan: [] };
-};
-const rbMine = () =>
-  rbDb()
-    .items.filter((c) => c.oleh === portalMe.id)
-    .sort((a, b) => b.tgl.localeCompare(a.tgl) || b.no.localeCompare(a.no));
-const rbJumlah = (a) => a.reduce((x, c) => x + c.jumlah, 0);
-const rbNama = (id) => (EMP.find((e) => e.id === id) || {}).nama || "—";
-
-const fRb = $("#fRb");
-fRb.elements.kategori.innerHTML = RB_KATEGORI.map(
-  (k) => `<option>${k}</option>`,
-).join("");
-$("#rbFilter").innerHTML =
-  `<option value="semua">Semua status</option>` +
-  Object.entries(RB_STATUS)
-    .map(([k, v]) => `<option value="${k}">${v[0]}</option>`)
-    .join("");
-
-function renderReimbursement() {
-  $("#btnRb").disabled = MAINTENANCE.reimbursement;
-  $("#maintRb").hidden = !MAINTENANCE.reimbursement;
-  $("#maintRb").textContent = PESAN_MAINTENANCE;
-  fRb.elements.tgl.max = tglKey(TODAY);
-
-  const mine = rbMine(),
-    pilih = (s) => mine.filter((c) => c.status === s),
-    bayarIni = mine.filter(
-      (c) =>
-        c.status === "dibayar" &&
-        c.tglBayar &&
-        c.tglBayar.slice(0, 4) === String(TODAY.getFullYear()),
-    );
-  $("#rbStats").innerHTML = [
-    [
-      "Menunggu Finance",
-      rp(rbJumlah(pilih("diajukan"))),
-      pilih("diajukan").length + " klaim",
-    ],
-    [
-      "Disetujui, belum dibayar",
-      rp(rbJumlah(pilih("disetujui"))),
-      pilih("disetujui").length + " klaim",
-    ],
-    [
-      "Sudah dibayar " + TODAY.getFullYear(),
-      rp(rbJumlah(bayarIni)),
-      bayarIni.length + " klaim",
-    ],
-    [
-      "Ditolak",
-      rp(rbJumlah(pilih("ditolak"))),
-      pilih("ditolak").length + " klaim",
-    ],
-  ]
-    .map(
-      ([l, v, s]) =>
-        `<div class="st"><span>${l}</span><b>${v}</b><span class="meta">${s}</span></div>`,
-    )
-    .join("");
-
-  const f = $("#rbFilter").value;
-  $("#riwayatRb").innerHTML =
-    mine
-      .filter((c) => f === "semua" || c.status === f)
-      .map((c) => {
-        const st = RB_STATUS[c.status] || ["—", ""];
-        const baris = [
-          ...(c.log || []).map(
-            (l) =>
-              `${new Date(l.t).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })} · ${rbNama(l.oleh)} · ${l.aksi}`,
-          ),
-          c.bukti ? "Bukti: " + c.bukti : "",
-          c.status === "dibayar" && c.tglBayar
-            ? "Dibayar " +
-              fmtD(parseTgl(c.tglBayar)) +
-              " (" +
-              (c.metode || "") +
-              ")"
-            : "",
-          c.status === "ditolak" && c.alasan
-            ? "Alasan penolakan: " + c.alasan
-            : "",
-        ].filter(Boolean);
-        return `<div class="item"><div class="top2"><b>${esc(c.ket)}</b><span class="tag ${st[1]}">${st[0]}</span></div>
-      <div class="meta">${esc(c.kategori)} · ${fmtD(parseTgl(c.tgl))} · ${esc(c.no)} · ${rp(c.jumlah)}</div>
-      <p>${esc(baris.join("\n"))}</p>
-      ${c.status === "diajukan" ? `<button class="btn" type="button" data-rb-batal="${esc(c.id)}">Batalkan klaim</button>` : ""}</div>`;
-      })
-      .join("") ||
-    `<p class="meta">Belum ada klaim${f === "semua" ? "" : " dengan status ini"}.</p>`;
-}
-
-fRb.onsubmit = (ev) => {
-  ev.preventDefault();
-  const msg = $("#fMsgRb");
-  msg.className = "msg err";
-  if (MAINTENANCE.reimbursement) return (msg.textContent = PESAN_MAINTENANCE);
-  const e = fRb.elements,
-    ket = e.ket.value.trim(),
-    jumlah = Math.round(+e.jumlah.value),
-    tgl = e.tgl.value,
-    bukti = e.bukti.value.trim();
-  if (!ket) return (msg.textContent = "Keterangan wajib diisi.");
-  if (!(jumlah >= 1000)) return (msg.textContent = "Jumlah minimal Rp1.000.");
-  if (!tgl || tgl > tglKey(TODAY))
-    return (msg.textContent = "Tanggal transaksi tidak boleh di masa depan.");
-  const batas = new Date(TODAY);
-  batas.setDate(batas.getDate() - RB_MAKS_HARI_MUNDUR);
-  if (tgl < tglKey(batas))
-    return (msg.textContent =
-      "Transaksi lebih dari " +
-      RB_MAKS_HARI_MUNDUR +
-      " hari lalu tidak bisa diklaim. Hubungi Finance.");
-  if (jumlah > RB_BATAS_TANPA_BUKTI && !bukti)
-    return (msg.textContent =
-      "Klaim di atas " +
-      rp(RB_BATAS_TANPA_BUKTI) +
-      " wajib mengisi no. nota / bukti.");
-  const db = rbDb(),
-    prefix = "RMB/" + tgl.slice(0, 4) + "/" + tgl.slice(5, 7) + "/",
-    no =
-      prefix +
-      String(
-        db.items.filter((c) => c.no.startsWith(prefix)).length + 1,
-      ).padStart(3, "0");
-  db.items.push({
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
-    no,
-    oleh: portalMe.id,
-    tgl,
-    kategori: e.kategori.value,
-    ket,
-    jumlah,
-    bukti,
-    status: "diajukan",
-    alasan: "",
-    log: [
-      {
-        t: new Date().toISOString(),
-        oleh: portalMe.id,
-        aksi: "Diajukan lewat Portal Pegawai",
-      },
-    ],
-  });
-  store.set("reimburse", db);
-  fRb.reset();
-  msg.className = "msg";
-  msg.textContent =
-    "Klaim " +
-    no +
-    " terkirim ke Finance (" +
-    rp(jumlah) +
-    "). Pantau statusnya di riwayat di bawah.";
-  renderReimbursement();
-};
-
-$("#rbFilter").onchange = renderReimbursement;
-document.addEventListener("click", (ev) => {
-  const b = ev.target.closest("[data-rb-batal]");
-  if (!b) return;
-  const db = rbDb(),
-    c = db.items.find((x) => x.id === b.dataset.rbBatal);
-  if (
-    !c ||
-    c.oleh !== portalMe.id ||
-    c.status !== "diajukan" ||
-    !confirm("Batalkan klaim “" + c.ket + "” (" + rp(c.jumlah) + ")?")
-  )
-    return;
-  db.items = db.items.filter((x) => x.id !== c.id);
-  store.set("reimburse", db);
-  renderReimbursement();
-});
 
 // ====================== PENGATURAN ======================
 const kv = (l, v) => `<div class="kv"><span>${l}</span><b>${v}</b></div>`;

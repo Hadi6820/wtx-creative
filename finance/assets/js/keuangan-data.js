@@ -4,16 +4,16 @@
 //
 // Isinya:
 //   1. SEED  : data demo acak (rng tetap per bulan) dari Januari MIN_YEAR sampai bulan ini untuk Anggaran (per divisi), Utang & Piutang (invoice pelanggan + tagihan tetap),
-//              Reimbursement, dan Kas & Bank. Tidak ada data statis; bulan yang sudah dibuat dicatat supaya tidak dobel.
+//              dan Kas & Bank. Tidak ada data statis; bulan yang sudah dibuat dicatat supaya tidak dobel.
 //   2. JURNAL: semua transaksi diubah jadi jurnal berpasangan (debit = kredit) oleh KEU.jurnal().
 //   3. LAPORAN: labaRugi, neraca, arusKas, bukuBesar, neracaSaldo, mutasiRek, saldoRek (semua dihitung dari jurnal yang sama, jadi selalu cocok).
-// Kunci localStorage (lewat store): hris_anggaran, hris_utangpiutang, hris_reimburse, hris_kasbank.
+// Kunci localStorage (lewat store): hris_anggaran, hris_utangpiutang, hris_kasbank.
 // Jika VERSI dinaikkan, data lama dibuang dan dibuat ulang otomatis.
 (() => {
   if (typeof store === "undefined" || typeof EMP === "undefined") return;
 
   // ---------- Pengaturan (ubah di sini) ----------
-  const VERSI = 6; // dinaikkan: seed berubah (tagihan tetap, anggaran per divisi, aturan DP & pelunasan)
+  const VERSI = 7; // dinaikkan: sistem reimbursement dihapus (data lama dibuang dan dibuat ulang)
   const SEED_DEMO = true; // false = mulai kosong (tidak ada data acak)
   const MODAL_AWAL = 250000000; // setoran modal awal (Januari)
   const KAS_KECIL_AWAL = 10000000; // dana awal kas kecil (dipindah dari bank)
@@ -38,7 +38,6 @@
     kas: ["1-1100", "Kas & Bank"],
     piutang: ["1-1200", "Piutang Usaha"],
     utang: ["2-1100", "Utang Usaha"],
-    utangRb: ["2-1200", "Utang Reimbursement"],
     utangPpn: ["2-1300", "Utang PPN"],
     utangPajak: ["2-1400", "Utang Pajak & BPJS"],
     modal: ["3-1100", "Modal Disetor"],
@@ -48,7 +47,6 @@
     operasional: ["6-1100", "Beban Operasional"],
     gaji: ["6-3100", "Beban Gaji & Tunjangan"],
     adminBank: ["6-3200", "Beban Administrasi Bank"],
-    kesehatan: ["6-2800", "Beban Kesehatan Pegawai"],
   };
   // Realisasi anggaran -> akun beban menurut kategori anggaran
   const BEBAN_KATEGORI = {
@@ -61,22 +59,11 @@
     Penggajian: ["6-2700", "Beban Penggajian Tambahan"],
     Lainnya: ["6-2900", "Beban Lainnya"],
   };
-  // Reimbursement -> akun beban menurut kategori klaim
-  const KAT_RB = {
-    "Transport & parkir": BEBAN_KATEGORI.Perjalanan,
-    "Konsumsi & entertain": A.operasional,
-    "Peralatan kecil": BEBAN_KATEGORI.Peralatan,
-    Kesehatan: A.kesehatan,
-    "Perjalanan dinas": BEBAN_KATEGORI.Perjalanan,
-    Lainnya: BEBAN_KATEGORI.Lainnya,
-  };
   const SEMUA_AKUN = (() => {
     const m = new Map();
-    [
-      ...Object.values(A),
-      ...Object.values(BEBAN_KATEGORI),
-      ...Object.values(KAT_RB),
-    ].forEach((a) => m.set(a[0], a));
+    [...Object.values(A), ...Object.values(BEBAN_KATEGORI)].forEach((a) =>
+      m.set(a[0], a),
+    );
     return [...m.values()].sort((x, y) => x[0].localeCompare(y[0]));
   })();
   const jenisAkun = (kode) =>
@@ -723,94 +710,6 @@
   }
 
   // ====================================================================================================
-  // 3. SEED: REIMBURSEMENT
-  // ====================================================================================================
-  // [kategori, keterangan, jumlah min, jumlah maks]
-  const POLA_RB = [
-    ["Transport & parkir", "Grab ke lokasi shooting", 80000, 300000],
-    ["Transport & parkir", "Parkir & tol lokasi klien", 40000, 200000],
-    ["Transport & parkir", "Bensin mobil operasional", 150000, 400000],
-    ["Konsumsi & entertain", "Makan siang kru shooting", 150000, 600000],
-    ["Konsumsi & entertain", "Snack & kopi meeting klien", 100000, 400000],
-    ["Peralatan kecil", "Baterai & memory card", 120000, 700000],
-    ["Peralatan kecil", "Kabel, konektor, gaffer tape", 80000, 500000],
-    ["Kesehatan", "Obat & vitamin", 80000, 350000],
-    ["Perjalanan dinas", "Tiket & penginapan luar kota", 600000, 2500000],
-    ["Lainnya", "Cetak dokumen & fotokopi", 50000, 250000],
-    ["Lainnya", "Pengiriman paket ke klien", 60000, 300000],
-  ];
-  function genRb(rb, y, m) {
-    const r = rng(y * 613 + m * 8191 + 59),
-      akhir = adaBulan(y, m) ? TODAY.getDate() : hariDlm(y, m),
-      hi = hariIni(),
-      penyetuju = EMP.filter((e) => PENYETUJU.includes(e.jabatan)).map(
-        (e) => e.id,
-      );
-    const tg = (d) => tglKey(new Date(y, m, Math.min(Math.max(d, 1), akhir)));
-    const n = 6 + Math.floor(r() * 5);
-    const prefixNo = "RMB/" + y + "/" + pad2(m + 1) + "/";
-    const sudahAda = rb.items.filter((c) => c.no.startsWith(prefixNo)).length;
-    for (let i = 0; i < n; i++) {
-      const [kat, ket, lo, hiA] = pil(r, POLA_RB),
-        peg = pil(r, EMP),
-        jumlah = bulatK(lo + r() * (hiA - lo), 5000),
-        tgl = tg(1 + Math.floor(r() * 26));
-      const c = {
-        id: uid(),
-        no: prefixNo + String(sudahAda + i + 1).padStart(3, "0"),
-        oleh: peg.id,
-        tgl,
-        kategori: kat,
-        ket,
-        jumlah,
-        bukti: "Nota " + (1000 + Math.floor(r() * 9000)),
-        status: "diajukan",
-        alasan: "",
-        log: [{ t: iso(tgl, 10), oleh: peg.id, aksi: "Diajukan" }],
-      };
-      const ap = penyetuju.filter((id) => id !== peg.id),
-        pen = ap.length ? pil(r, ap) : penyetuju[0],
-        x = r(),
-        tSetuju = tambahHari(tgl, 1 + Math.floor(r() * 3)),
-        tBayar = tambahHari(tSetuju, 1 + Math.floor(r() * 4));
-      if (tSetuju <= hi) {
-        if (x < 0.1) {
-          c.status = "ditolak";
-          c.alasan = pil(r, [
-            "Bukti tidak lengkap",
-            "Tidak sesuai kebijakan biaya",
-            "Sudah ditanggung klien",
-          ]);
-          c.log.push({
-            t: iso(tSetuju, 11),
-            oleh: pen,
-            aksi: "Ditolak: " + c.alasan,
-          });
-        } else {
-          c.status = "disetujui";
-          c.tglSetuju = tSetuju;
-          c.penyetuju = pen;
-          c.log.push({ t: iso(tSetuju, 11), oleh: pen, aksi: "Disetujui" });
-          if (tBayar <= hi) {
-            const bayar = pil(r, [4, 15]);
-            c.status = "dibayar";
-            c.tglBayar = tBayar;
-            c.pembayar = bayar;
-            c.metode =
-              jumlah <= 300000 && r() < 0.5 ? "Tunai" : "Transfer bank";
-            c.log.push({
-              t: iso(tBayar, 14),
-              oleh: bayar,
-              aksi: "Dibayar (" + c.metode + ")",
-            });
-          }
-        }
-      }
-      rb.items.push(c);
-    }
-  }
-
-  // ====================================================================================================
   // 4. SEED: KAS & BANK (modal awal, kas kecil, biaya admin, bunga, isi ulang kas kecil)
   // ====================================================================================================
   const REK_DEFAULT = () => [
@@ -927,7 +826,6 @@
   function susunDasar() {
     const up = ambil("utangpiutang"),
       ang = ambil("anggaran"),
-      rb = ambil("reimburse"),
       hi = hariIni(),
       out = [];
     const metodeRek = (m) => (m === "Tunai" ? "kas" : "bank");
@@ -1024,37 +922,6 @@
           [B(akun, p.jumlah, 0), B(A.kas, 0, p.jumlah, rek)],
         ),
       );
-    });
-    (rb.items || []).forEach((c) => {
-      const akun = KAT_RB[c.kategori] || BEBAN_KATEGORI.Lainnya,
-        ket = c.no + " · " + namaEmp(c.oleh) + " · " + c.ket;
-      if (c.tglSetuju && (c.status === "disetujui" || c.status === "dibayar"))
-        out.push(
-          entri(
-            c.tglSetuju,
-            "r:" + c.id + ":s",
-            "Reimbursement",
-            "Klaim disetujui",
-            "operasi",
-            "Klaim " + ket,
-            [B(akun, c.jumlah, 0), B(A.utangRb, 0, c.jumlah)],
-          ),
-        );
-      if (c.status === "dibayar" && c.tglBayar)
-        out.push(
-          entri(
-            c.tglBayar,
-            "r:" + c.id + ":b",
-            "Reimbursement",
-            "Reimbursement pegawai",
-            "operasi",
-            "Bayar klaim " + ket,
-            [
-              B(A.utangRb, c.jumlah, 0),
-              B(A.kas, 0, c.jumlah, metodeRek(c.metode)),
-            ],
-          ),
-        );
     });
     // gaji (payroll): dicatat saat slip dibayar; PPh 21 & BPJS disetor tanggal 10 bulan berikutnya
     bulanSeed().forEach(([y, m]) => {
@@ -1247,10 +1114,7 @@
       ["Kas Kecil", rek.kas],
       [A.piutang[1], sal(A.piutang)],
     ];
-    const liab = [A.utang, A.utangRb, A.utangPpn, A.utangPajak].map((a) => [
-      a[1],
-      kre(a),
-    ]);
+    const liab = [A.utang, A.utangPpn, A.utangPajak].map((a) => [a[1], kre(a)]);
     const ekuitas = [
       [A.modal[1], kre(A.modal)],
       ["Laba ditahan (tahun sebelumnya)", lrAll - lrIni],
@@ -1454,16 +1318,9 @@
         }
       });
     store.set("anggaran", ang);
-
-    let rb = muat("reimburse", () => ({ ver: VERSI, items: [], simBulan: [] }));
-    if (SEED_DEMO)
-      mon.forEach(([y, m]) => {
-        if (belum(rb, y, m)) {
-          genRb(rb, y, m);
-          tandai(rb, y, m);
-        }
-      });
-    store.set("reimburse", rb);
+    try {
+      localStorage.removeItem("hris_reimburse"); // sisa data sistem reimbursement yang sudah dihapus
+    } catch (e) {}
 
     let kb = muat("kasbank", () => ({
       ver: VERSI,
@@ -1484,7 +1341,6 @@
     A,
     DIVISI,
     BEBAN_KATEGORI,
-    KAT_RB,
     SEMUA_AKUN,
     jenisAkun,
     sisiNormal,

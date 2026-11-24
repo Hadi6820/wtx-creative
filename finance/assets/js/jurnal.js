@@ -1,7 +1,7 @@
 // Panel jurnal bulanan (HRIS WTX): rekap 12 bulan + jurnal umum, memakai mesin data keuangan-data.js (window.KEU).
 // Urutan script: payroll.js, auth.js, sidebar.js, hris.js, bd-data.js, keuangan-data.js, jurnal.js, <script halaman>
 // Aktif hanya jika <body data-jurnal="on"> (supaya anggaran.html milik Creative/BizDev tidak ikut menampilkannya).
-// Sumber jurnal: tagihan & pembayaran utang/piutang, pemakaian anggaran, reimbursement, gaji, pajak, dan transaksi Kas & Bank.
+// Sumber jurnal: tagihan & pembayaran utang/piutang, pemakaian anggaran, gaji, pajak, dan transaksi Kas & Bank.
 // Panel diperbarui otomatis setiap halaman menyimpan data (store.set dibungkus).
 (() => {
   if (
@@ -137,7 +137,7 @@
       </div>
       ${rekapHTML}
       ${detail}
-      <p class="meta">Dasar akrual: pendapatan dan beban dicatat saat tagihan terbit atau klaim disetujui; kas dicatat saat pembayaran. Neraca, buku besar, dan laporan lain ada di halaman Laporan Keuangan.</p>`;
+      <p class="meta">Dasar akrual: pendapatan dan beban dicatat saat tagihan terbit atau pemakaian anggaran dicatat; kas dicatat saat pembayaran. Neraca, buku besar, dan laporan lain ada di halaman Laporan Keuangan.</p>`;
   }
 
   function unduhCsv() {
@@ -190,11 +190,10 @@
   const setAsli = store.set;
   store.set = function (k, val) {
     setAsli.call(store, k, val);
-    if (/^(anggaran|utangpiutang|reimburse|kasbank)$/.test(k)) jadwal();
+    if (/^(anggaran|utangpiutang|kasbank)$/.test(k)) jadwal();
   };
   window.addEventListener("storage", (ev) => {
-    if (/^hris_(anggaran|utangpiutang|reimburse|kasbank)$/.test(ev.key || ""))
-      jadwal();
+    if (/^hris_(anggaran|utangpiutang|kasbank)$/.test(ev.key || "")) jadwal();
   });
   setTimeout(render, 0);
 })();

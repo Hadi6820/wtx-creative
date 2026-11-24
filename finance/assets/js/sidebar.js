@@ -42,7 +42,6 @@ const ME = (
 const NAV = [
   ["dashkeu", "Dashboard", "finance/dashboard.html", "grid"],
   ["anggaran", "Anggaran", "finance/anggaran.html", "cashmove"],
-  ["reimburse", "Reimbursement", "finance/reimbursement.html", "claim"],
   ["utang", "Utang &amp; Piutang", "finance/utang-piutang.html", "ledger"],
   ["kasbank", "Kas &amp; Bank", "finance/kas-bank.html", "bank"],
   ["laporan", "Laporan Keuangan", "finance/laporan-keuangan.html", "report"],
@@ -63,7 +62,6 @@ const ICON = {
   grid: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
   cashmove:
     '<path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M7 15h-3a1 1 0 0 1 -1 -1v-8a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v3" /><path d="M12 19h-4a1 1 0 0 1 -1 -1v-8a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v2.5" /><path d="M15.92 13.437a2 2 0 1 0 -2.472 2.486" /><path d="M16 19h6" /><path d="M19 16l3 3l-3 3" />',
-  claim: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   ledger: '<path d="M7 7h13l-3-3M17 17H4l3 3"/>',
   bank: '<path d="M3 10l9-6 9 6"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8"/><path d="M3 21h18"/>',
   report:

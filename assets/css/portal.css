@@ -1023,11 +1023,3 @@ dialog::backdrop {
     display: none !important;
   }
 }
-
-/* ---------------- daftar yang bisa di-scroll (riwayat reimbursement) ---------------- */
-.scroll-list {
-  max-height: min(460px, 62vh);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-right: 6px;
-}
