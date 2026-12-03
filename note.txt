@@ -31,3 +31,8 @@ DATABASE
 - kode pegawai (NIK & Nama)
 - kode klien (ID Klien & Nama)
 - kode project
+
+
+- kas & bank hapus
+
+- reimbursement manual langsung ke kepala divisi (dengan membawa bukti transaksi yang sah)
