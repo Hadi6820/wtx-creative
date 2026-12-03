@@ -21,6 +21,11 @@
 //   disetujui/ditolak Head of Finance atau CEO), tanpa panel proyek klien. Panel "Anggaran bulanan per divisi" tetap menampilkan SEMUA divisi
 //   (pagu, disetujui, terpakai) supaya Finance bisa melacak penggunaan anggaran tiap divisi.
 // Tambahkan <script src="../bizdev/assets/js/bd-data.js"></script> setelah hris.js dan sebelum file ini.
+// Tambahan (halaman Finance, data-panel-divisi="semua"):
+//   - Tombol "Atur anggaran divisi": Finance / IT mengatur pagu bulanan tiap divisi PER BULAN (disimpan di kunci "anggaran_pagu",
+//     terpisah dari data pengajuan supaya tidak ikut tertimpa seed keuangan-data.js). Bulan yang belum diatur memakai PAGU_BULANAN.
+//   - Tombol "Unduh jurnal": mengunduh jurnal anggaran periode yang dipilih (bulan, atau satu tahun jika "Semua bulan") sebagai CSV
+//     (rekap per divisi + rincian anggaran dan pemakaian), bisa dibuka di Excel.
 (() => {
   // ---------- Pengaturan (ubah di sini) ----------
   const KEY = "anggaran";
@@ -116,7 +121,22 @@
   const bar = (p) =>
     `<div class="fx-bar" role="progressbar" aria-valuenow="${Math.min(p, 100)}" aria-valuemin="0" aria-valuemax="100"><i class="${warna(p)}" style="width:${Math.min(p, 100)}%"></i></div>`;
   // Pagu bulanan sebuah divisi, dan total anggaran divisi pada satu periode (YYYY-MM)
-  const paguBulan = (div) => PAGU_BULANAN[div] || 0;
+  // Pagu per divisi per bulan: nilai yang diatur Finance (paguDb) menimpa PAGU_BULANAN (bawaan) untuk bulan itu saja
+  let paguDb = store.get("anggaran_pagu", null);
+  if (!paguDb || typeof paguDb.nilai !== "object" || !paguDb.nilai)
+    paguDb = { nilai: {}, diubah: {} };
+  if (!paguDb.diubah) paguDb.diubah = {};
+  const simpanPagu = () => store.set("anggaran_pagu", paguDb);
+  const paguBulan = (div, periode) => {
+    const o = periode && paguDb.nilai[periode];
+    if (o && Number.isFinite(o[div])) return o[div];
+    return PAGU_BULANAN[div] || 0;
+  };
+  const paguTahun = (div, y) =>
+    Array.from({ length: 12 }, (_, i) => paguBulan(div, perKey(y, i))).reduce(
+      (a, n) => a + n,
+      0,
+    );
   const totalDivisi = (div, periode, statuses, kecualiId) =>
     db.items
       .filter(
@@ -198,6 +218,13 @@
     ".";
   // Mencatat pemakaian anggaran yang sudah disetujui: pengaju anggaran tersebut atau penyetuju
   const bolehPakai = (it) => bolehKelola(it) || adalahPenyetuju(it);
+  // Mengatur pagu bulanan tiap divisi: hanya di halaman Finance (panel semua divisi); tim Finance, CEO, atau IT
+  const bolehAturPagu =
+    PANEL_SEMUA &&
+    AKU !== null &&
+    (adalahIT ||
+      divisiDefault(USER.jabatan || "") === "Finance" ||
+      USER.jabatan === "CEO");
 
   // ---------- Data ----------
   // db = { items: [{id, judul, divisi, kategori, periode:"YYYY-MM", jumlah, catatan, status, oleh, alasan, log:[]}],
@@ -458,7 +485,7 @@
         ok = its.filter((i) => i.status === "disetujui");
       return {
         nama: d,
-        pagu: paguBulan(d) * nBulan,
+        pagu: semuaBulan ? paguTahun(d, pY) : paguBulan(d, perKey(pY, pM)),
         disetujui: ok.reduce((a, i) => a + i.jumlah, 0),
         pk: ok.reduce((a, i) => a + terpakai(i.id), 0),
         menunggu: its
@@ -706,7 +733,7 @@
     const ajukan = ev.submitter && ev.submitter.value === "ajukan";
     if (ajukan) {
       const divPilih = $("#fDivisi").value,
-        pagu = paguBulan(divPilih),
+        pagu = paguBulan(divPilih, periode),
         terikat = totalDivisi(
           divPilih,
           periode,
@@ -789,7 +816,7 @@
       catat(it, "Ditarik ke draf");
     } else if (act === "setuju") {
       if (!bolehSetuju(it)) return;
-      const pagu = paguBulan(it.divisi),
+      const pagu = paguBulan(it.divisi, it.periode),
         sudahOk = totalDivisi(it.divisi, it.periode, ["disetujui"], it.id);
       if (
         pagu &&
@@ -873,8 +900,378 @@
     if (it) aksiItem(a.dataset.act, it, a);
   });
 
+  // ---------- Atur anggaran (pagu) bulanan per divisi ----------
+  function pasangDialogPagu() {
+    const dlg = document.createElement("dialog");
+    dlg.id = "dlgPagu";
+    dlg.className = "fx-dlg";
+    dlg.innerHTML = `<form id="frmPagu" autocomplete="off">
+      <h3>Atur anggaran bulanan divisi</h3>
+      <div class="meta">Tetapkan pagu (batas anggaran) tiap divisi untuk satu bulan. Pagu dipakai sebagai batas pengajuan dan pembanding di panel anggaran bulanan.</div>
+      <div class="fx-grid">
+        <label class="fx-f w">Periode<input class="fx-in" id="pgPeriode" type="month" required></label>
+        ${DIVISI.map((d) => `<label class="fx-f">${esc(d)} (Rp)<input class="fx-in" data-pg="${esc(d)}" type="number" min="0" step="100000" required><small class="meta"></small></label>`).join("")}
+      </div>
+      <div class="meta" id="pgInfo" style="margin-top:8px"></div>
+      <label class="meta" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="pgSemua"> Terapkan angka ini ke semua bulan di tahun yang dipilih</label>
+      <div class="fx-err" id="pgErr" aria-live="polite"></div>
+      <div class="fx-acts">
+        <button class="fx-btn" type="button" id="pgSalin">Salin dari bulan sebelumnya</button>
+        <button class="fx-btn" type="button" id="pgBatal">Batal</button>
+        <button class="fx-btn p" type="submit">Simpan</button>
+      </div>
+    </form>`;
+    document.body.appendChild(dlg);
+    const frm = $("#frmPagu");
+    const inputs = () => [...frm.querySelectorAll("[data-pg]")];
+
+    const isi = () => {
+      const key = $("#pgPeriode").value;
+      inputs().forEach((inp) => {
+        const d = inp.dataset.pg,
+          kecil = inp.parentNode.querySelector("small");
+        inp.value = key ? paguBulan(d, key) : "";
+        const ok = key ? totalDivisi(d, key, ["disetujui"]) : 0,
+          tunggu = key ? totalDivisi(d, key, ["diajukan"]) : 0;
+        kecil.textContent = key
+          ? "Disetujui " + rp(ok) + (tunggu ? " · menunggu " + rp(tunggu) : "")
+          : "";
+      });
+      const dk = key && paguDb.diubah[key];
+      $("#pgInfo").textContent = !key
+        ? ""
+        : dk
+          ? "Terakhir diubah " + fmtWaktu(dk.t) + " oleh " + namaEmp(dk.oleh)
+          : "Belum pernah diubah: memakai pagu bawaan untuk " + perLabel(key);
+      $("#pgErr").textContent = "";
+    };
+    $("#pgPeriode").addEventListener("change", isi);
+    $("#pgBatal").onclick = () => dlg.close();
+    dlg.addEventListener("click", (ev) => {
+      if (ev.target === dlg) dlg.close();
+    });
+    $("#pgSalin").onclick = () => {
+      const key = $("#pgPeriode").value;
+      if (!key) return;
+      const [y, m] = key.split("-").map(Number);
+      const prev = m === 1 ? y - 1 + "-12" : y + "-" + pad2(m - 1);
+      inputs().forEach((inp) => (inp.value = paguBulan(inp.dataset.pg, prev)));
+      $("#pgErr").textContent = "";
+      $("#pgInfo").textContent =
+        "Diisi dari pagu " + perLabel(prev) + ". Klik Simpan untuk menerapkan.";
+    };
+
+    frm.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      if (!bolehAturPagu) return;
+      const err = (t) => ($("#pgErr").textContent = t);
+      const key = $("#pgPeriode").value;
+      if (!key) return err("Periode wajib diisi.");
+      const nilai = {};
+      for (const inp of inputs()) {
+        const v = Math.round(+inp.value);
+        if (inp.value === "" || !(v >= 0))
+          return err(
+            "Pagu " + inp.dataset.pg + " harus berupa angka 0 atau lebih.",
+          );
+        nilai[inp.dataset.pg] = v;
+      }
+      const y = +key.slice(0, 4);
+      const semua = $("#pgSemua").checked;
+      const target = semua
+        ? Array.from({ length: 12 }, (_, i) => perKey(y, i))
+        : [key];
+      if (
+        semua &&
+        !confirm(
+          "Pagu semua divisi untuk Januari–Desember " +
+            y +
+            " akan diganti dengan angka ini. Lanjutkan?",
+        )
+      )
+        return;
+      const bawah = [];
+      target.forEach((k) =>
+        DIVISI.forEach((d) => {
+          if (nilai[d] < totalDivisi(d, k, ["disetujui"]))
+            bawah.push(d + " " + perLabel(k));
+        }),
+      );
+      if (
+        bawah.length &&
+        !confirm(
+          "Pagu di bawah anggaran yang sudah disetujui untuk: " +
+            bawah.slice(0, 6).join(", ") +
+            (bawah.length > 6
+              ? " dan " + (bawah.length - 6) + " lainnya"
+              : "") +
+            ". Tetap simpan?",
+        )
+      )
+        return;
+      const t = new Date().toISOString();
+      target.forEach((k) => {
+        paguDb.nilai[k] = { ...(paguDb.nilai[k] || {}), ...nilai };
+        paguDb.diubah[k] = { t, oleh: AKU };
+      });
+      simpanPagu();
+      dlg.close();
+      pY = y;
+      if (pM >= 0) pM = +key.slice(5, 7) - 1;
+      renderPicker();
+      renderAll();
+    });
+
+    return () => {
+      $("#pgPeriode").value = perKey(pY, pM < 0 ? TODAY.getMonth() : pM);
+      $("#pgSemua").checked = false;
+      isi();
+      dlg.showModal();
+    };
+  }
+
+  // ---------- Unduh jurnal ----------
+  // CSV bertitik koma + BOM UTF-8 + baris "sep=;" supaya Excel (termasuk pengaturan regional Indonesia) langsung memisahkan kolom.
+  const csvSel = (v) => {
+    const s = String(v === null || v === undefined ? "" : v);
+    return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  const csvBaris = (arr) => arr.map(csvSel).join(";");
+  // Ringkasan satu divisi pada satu periode (YYYY-MM), logikanya sama dengan panel anggaran bulanan
+  const ringkas = (key, div) => {
+    const its = db.items.filter((i) => i.divisi === div && i.periode === key),
+      ok = its.filter((i) => i.status === "disetujui"),
+      jml = (a) => a.reduce((x, i) => x + i.jumlah, 0);
+    return {
+      pagu: paguBulan(div, key),
+      disetujui: jml(ok),
+      menunggu: jml(its.filter((i) => i.status === "diajukan")),
+      pk: ok.reduce((a, i) => a + terpakai(i.id), 0),
+    };
+  };
+  // Tanggal kejadian pengajuan di jurnal: waktu status terakhirnya dicatat (disetujui/diajukan/ditolak), cadangan: awal periode
+  const tglJurnal = (it) => {
+    const re = {
+      disetujui: /^Disetujui/,
+      diajukan: /^Diajukan/,
+      ditolak: /^Ditolak/,
+    }[it.status];
+    const lg =
+      re &&
+      (it.log || [])
+        .slice()
+        .reverse()
+        .find((l) => re.test(l.aksi));
+    const d = lg ? new Date(lg.t) : null;
+    return d && !isNaN(d) ? tglKey(d) : it.periode + "-01";
+  };
+
+  function unduhJurnal() {
+    const semuaBulan = pM < 0,
+      daftar = !DIV_KUNCI || PANEL_SEMUA ? DIVISI : [DIV_KUNCI],
+      keys = semuaBulan
+        ? Array.from({ length: 12 }, (_, i) => perKey(pY, i))
+        : [perKey(pY, pM)],
+      labelP = semuaBulan ? "Tahun " + pY : BLN[pM] + " " + pY;
+    // draf belum menjadi catatan jurnal
+    const its = db.items.filter(
+      (it) =>
+        dalamPeriode(it) && daftar.includes(it.divisi) && it.status !== "draft",
+    );
+    if (!its.length)
+      return alert(
+        "Belum ada anggaran yang bisa dijurnal pada " + labelP + ".",
+      );
+    const byId = new Map(its.map((i) => [i.id, i]));
+
+    const L = ["sep=;"];
+    L.push(csvBaris(["JURNAL ANGGARAN — " + labelP]));
+    L.push(
+      csvBaris([
+        "Cakupan",
+        daftar.length > 1 ? "Semua divisi" : "Divisi " + daftar[0],
+      ]),
+    );
+    L.push(
+      csvBaris([
+        "Dibuat",
+        new Date().toLocaleString("id-ID") + (USER ? " oleh " + USER.nama : ""),
+      ]),
+    );
+    L.push("");
+
+    // Rekap per bulan dan divisi
+    L.push(csvBaris(["REKAP ANGGARAN PER DIVISI"]));
+    L.push(
+      csvBaris([
+        "Periode",
+        "Divisi",
+        "Pagu (Rp)",
+        "Anggaran disetujui (Rp)",
+        "Menunggu persetujuan (Rp)",
+        "Terpakai (Rp)",
+        "Sisa pagu (Rp)",
+      ]),
+    );
+    const T = { pagu: 0, disetujui: 0, menunggu: 0, pk: 0 };
+    keys.forEach((k) =>
+      daftar.forEach((d) => {
+        const r = ringkas(k, d);
+        if (!r.pagu && !r.disetujui && !r.menunggu && !r.pk) return;
+        L.push(
+          csvBaris([
+            perLabel(k),
+            d,
+            r.pagu,
+            r.disetujui,
+            r.menunggu,
+            r.pk,
+            r.pagu - r.disetujui,
+          ]),
+        );
+        T.pagu += r.pagu;
+        T.disetujui += r.disetujui;
+        T.menunggu += r.menunggu;
+        T.pk += r.pk;
+      }),
+    );
+    L.push(
+      csvBaris([
+        "TOTAL",
+        "",
+        T.pagu,
+        T.disetujui,
+        T.menunggu,
+        T.pk,
+        T.pagu - T.disetujui,
+      ]),
+    );
+    L.push("");
+
+    // Rincian jurnal: pengajuan/penetapan anggaran dan pemakaiannya
+    const rinci = [];
+    its.forEach((it) =>
+      rinci.push({
+        tgl: tglJurnal(it),
+        jenis: "Anggaran",
+        it,
+        ket: it.judul,
+        status: STATUS[it.status][0],
+        angg: it.jumlah,
+        real: "",
+        oleh: it.oleh,
+      }),
+    );
+    db.pakai
+      .filter((p) => byId.has(p.aid))
+      .forEach((p) =>
+        rinci.push({
+          tgl: p.tgl,
+          jenis: "Pemakaian",
+          it: byId.get(p.aid),
+          ket: p.ket,
+          status: "Terealisasi",
+          angg: "",
+          real: p.jumlah,
+          oleh: p.oleh,
+        }),
+      );
+    rinci.sort(
+      (a, b) =>
+        a.tgl.localeCompare(b.tgl) ||
+        (a.jenis === "Anggaran" ? 0 : 1) - (b.jenis === "Anggaran" ? 0 : 1),
+    );
+    L.push(csvBaris(["RINCIAN JURNAL"]));
+    L.push(
+      csvBaris([
+        "No",
+        "Tanggal",
+        "Jenis",
+        "Periode anggaran",
+        "Divisi",
+        "Kategori",
+        "Keterangan",
+        "Klien / proyek",
+        "Status",
+        "Anggaran (Rp)",
+        "Realisasi (Rp)",
+        "Dicatat oleh",
+      ]),
+    );
+    let totAng = 0,
+      totReal = 0;
+    rinci.forEach((r, i) => {
+      if (r.jenis === "Anggaran" && r.it.status === "disetujui")
+        totAng += r.angg;
+      if (r.jenis === "Pemakaian") totReal += r.real;
+      L.push(
+        csvBaris([
+          i + 1,
+          r.tgl,
+          r.jenis,
+          perLabel(r.it.periode),
+          r.it.divisi,
+          r.it.kategori,
+          r.ket,
+          klienDari(r.it),
+          r.status,
+          r.angg,
+          r.real,
+          namaEmp(r.oleh),
+        ]),
+      );
+    });
+    L.push(
+      csvBaris([
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "TOTAL (anggaran = hanya yang disetujui)",
+        "",
+        "",
+        totAng,
+        totReal,
+        "",
+      ]),
+    );
+
+    const blob = new Blob(["\uFEFF" + L.join("\r\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob),
+      a = document.createElement("a");
+    a.href = url;
+    a.download =
+      "jurnal-anggaran-" + (semuaBulan ? pY : perKey(pY, pM)) + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function pasangToolbar() {
+    const acts = $("#btnBaru") && $("#btnBaru").parentNode;
+    if (!acts) return;
+    const buat = (id, teks, fn) => {
+      const b = document.createElement("button");
+      b.className = "fx-btn";
+      b.type = "button";
+      b.id = id;
+      b.textContent = teks;
+      b.onclick = fn;
+      acts.insertBefore(b, $("#btnBaru"));
+    };
+    if (bolehAturPagu)
+      buat("btnPagu", "Atur anggaran divisi", pasangDialogPagu());
+    buat("btnJurnal", "Unduh jurnal", unduhJurnal);
+  }
+
   // ---------- Pasang event & mulai ----------
   $("#btnBaru").onclick = () => bukaForm(null);
+  pasangToolbar();
   if (AKU !== null && !bolehAjukan()) $("#btnBaru").disabled = true;
   if (AKU === null) {
     $("#btnBaru").disabled = true;
@@ -904,6 +1301,14 @@
   // Pipeline BD diubah di tab lain -> ikut diperbarui
   window.addEventListener("storage", (ev) => {
     if (/^bd_/.test(ev.key || "")) renderAll();
+    if (/anggaran_pagu$/.test(ev.key || "")) {
+      const baru = store.get("anggaran_pagu", null);
+      if (baru && typeof baru.nilai === "object") {
+        paguDb = baru;
+        if (!paguDb.diubah) paguDb.diubah = {};
+        renderAll();
+      }
+    }
   });
   if ($("#sub") && AKU !== null)
     $("#sub").textContent =
@@ -922,6 +1327,7 @@
               : DIV_KUNCI === "HR"
                 ? "Ajukan anggaran operasional divisi HR. Disetujui Head of Finance atau CEO dan memakai anggaran bulanan divisi HR"
                 : "Susun, ajukan, dan pantau anggaran bulanan per divisi") +
+      (bolehAturPagu ? " · Bisa mengatur anggaran bulanan tiap divisi" : "") +
       (adalahIT ? " · Akses IT: penuh" : "");
 
   // Diagnosa: data kosong dan keuangan-data.js tidak dimuat di halaman ini -> beri tahu, jangan diam saja

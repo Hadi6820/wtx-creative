@@ -25,3 +25,9 @@ Penjelasan hitungan gaji:
 - BPJS Tenaga Kerja     = Gaji pokok x 2%
 
 Ket: izin lebih 12 kali = alpha
+
+
+DATABASE
+- kode pegawai (NIK & Nama)
+- kode klien (ID Klien & Nama)
+- kode project
