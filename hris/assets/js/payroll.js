@@ -294,13 +294,20 @@ const dataAbsen = (e, m, y) =>
 function ringkas(e, m, y = selY) {
   const rows = dataAbsen(e, m, y),
     h = rows.filter((r) => r.st === "hadir");
+  const izinMentah = rows.filter((r) => r.st === "izin").length;
+  // izin lebih dari 12 hari/tahun dihitung alpa (aturan ada di hris.js)
+  const kIzin =
+    typeof izinKeAlpa === "function"
+      ? Math.min(izinKeAlpa(e, m, y), izinMentah)
+      : 0;
   return {
     rows,
     hariKerja: rows.length,
     hadir: h.length,
     telat: h.filter((r) => r.masuk > TELAT_LEWAT).length,
-    izin: rows.filter((r) => r.st === "izin").length,
-    alpa: rows.filter((r) => r.st === "alpa").length,
+    izin: izinMentah - kIzin,
+    alpa: rows.filter((r) => r.st === "alpa").length + kIzin,
+    izinAlpa: kIzin,
     menit: h.reduce(
       (a, r) => a + (r.keluar === undefined ? 0 : r.keluar - r.masuk - 60),
       0,
@@ -501,7 +508,7 @@ function slipHTML(e, m, y, bacaSaja = false) {
     ${row("Lembur (" + sl.jamLembur + " jam)", rp(sl.upahLembur))}
     <hr>
     ${row("Potongan terlambat (" + sl.s.telat + "×)", "−" + rp(sl.potTelat), 1)}
-    ${row("Potongan alpa (" + sl.s.alpa + " hari)", "−" + rp(sl.potAlpa), 1)}
+    ${row("Potongan alpa (" + sl.s.alpa + " hari" + (sl.s.izinAlpa ? ", termasuk " + sl.s.izinAlpa + " izin melebihi batas 12 hari/tahun" : "") + ")", "−" + rp(sl.potAlpa), 1)}
     ${row(labelPph, "−" + rp(sl.pph21), 1)}
     ${row("BPJS Kesehatan (2%)", "−" + rp(sl.bpjskes), 1)}
     ${row("BPJS Tenaga Kerja (2%)", "−" + rp(sl.bpjstk), 1)}

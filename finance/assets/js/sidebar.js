@@ -43,7 +43,7 @@ const NAV = [
   ["dashkeu", "Dashboard", "finance/dashboard.html", "grid"],
   ["anggaran", "Anggaran", "finance/anggaran.html", "cashmove"],
   ["utang", "Utang &amp; Piutang", "finance/utang-piutang.html", "ledger"],
-  ["kasbank", "Kas &amp; Bank", "finance/kas-bank.html", "bank"],
+  ["kasbank", "Kas", "finance/kas-bank.html", "bank"],
   ["laporan", "Laporan Keuangan", "finance/laporan-keuangan.html", "report"],
   ["kalkulator", "Kalkulator", "finance/kalkulator.html", "wallet"],
   // Nilai 'true' agar diberikan class "pisah"

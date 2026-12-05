@@ -172,6 +172,13 @@
   const simpanJadwal = (a) => bstore.set("meeting", a);
   const simpanKlien = (a) => bstore.set("klien", a);
   const nextId = (arr) => arr.reduce((m, x) => Math.max(m, x.id), 0) + 1;
+  // ID deal tidak pernah dipakai ulang (counter terpisah), supaya kode proyek, termin Finance, dan proyek Creative tidak tertukar
+  const nextDealId = () => {
+    const maks = pipeline().reduce((m, x) => Math.max(m, x.id), 0);
+    const n = Math.max(bstore.get("deal_seq", 0), maks) + 1;
+    bstore.set("deal_seq", n);
+    return n;
+  };
   const dealById = (id) => pipeline().find((d) => d.id === id) || null;
   const dealKlien = (nama) => pipeline().filter((d) => sama(d.klien, nama));
   const meetingKlien = (nama) => jadwal().filter((m) => sama(m.klien, nama));
@@ -1149,7 +1156,7 @@
         });
       }
       deals.push({
-        id: nextId(deals),
+        id: nextDealId(),
         klien: nama,
         kontak: (klien.find((k) => sama(k.nama, nama)) || {}).kontak || kontak,
         layanan: lay,
@@ -1233,10 +1240,8 @@
         );
     });
 
-    // 4) rapikan: deal kalah > 60 hari dan meeting > 75 hari dibuang supaya data tidak menumpuk
-    simpanPipeline(
-      deals.filter((d) => !(d.tahap === "kalah" && d.tutup < tambah(t, -60))),
-    );
+    // 4) deal tidak pernah dibuang (arsip perusahaan); hanya meeting > 75 hari yang dirapikan
+    simpanPipeline(deals);
     simpanJadwal(mts.filter((m) => m.tgl >= tambah(t, -75)));
     simpanKlien(klien);
   }
@@ -1330,6 +1335,7 @@
     simpanJadwal,
     simpanKlien,
     nextId,
+    nextDealId,
     dealById,
     dealKlien,
     meetingKlien,

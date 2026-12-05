@@ -341,7 +341,7 @@ function renderRiwayat() {
   const m = TODAY.getMonth();
   $("#bulan").textContent = BLN[m] + " " + TODAY.getFullYear();
   const rows =
-    absensiGabung(portalMe, m, TODAY.getFullYear())
+    absensiGabung(portalMe, m, TODAY.getFullYear(), true)
       .slice()
       .reverse()
       .map((r) => {
@@ -850,7 +850,12 @@ function renderSlip() {
 
 function renderPengaturan() {
   const u = akunLogin,
-    r = rekap(absensiGabung(portalMe, TODAY.getMonth(), TODAY.getFullYear()));
+    r = rekap(
+      absensiGabung(portalMe, TODAY.getMonth(), TODAY.getFullYear()),
+      portalMe,
+      TODAY.getMonth(),
+      TODAY.getFullYear(),
+    );
   // hanya field aman dari akun login yang ditampilkan (password tidak pernah dirender)
   const akun = u
     ? Object.keys(LABEL_AKUN)

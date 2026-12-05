@@ -45,7 +45,7 @@ function tsRender() {
   const tot = { hadir: 0, telat: 0, izin: 0, alpa: 0 };
   let totLembur = 0;
   const rekapRows = data.map(({ e, rows }) => {
-    const r = rekap(rows);
+    const r = rekap(rows, e, tsM, tsY);
     for (const k in tot) tot[k] += r[k];
     const lm = lemburTotal(rows);
     totLembur += lm;

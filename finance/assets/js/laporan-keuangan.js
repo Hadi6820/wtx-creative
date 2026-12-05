@@ -217,9 +217,9 @@
             `<tr><td class="ind">${esc(l)}</td><td class="${cls(v)}">${rpS(v)}</td></tr>`,
         )
         .join("");
-    const cek = KEU.saldoRek("bank", s, jur) + KEU.saldoRek("kas", s, jur);
+    const cek = KEU.saldoKas(s, jur);
     return `<div class="kt-wrap"><table class="kt-tbl"><thead><tr><th>Laporan arus kas · ${labelPeriode()}</th><th class="n">Jumlah</th></tr></thead><tbody>
-      <tr class="sec"><td>Saldo kas &amp; bank awal</td><td class="n">${rpS(k.saldoAwal)}</td></tr>
+      <tr class="sec"><td>Saldo kas awal</td><td class="n">${rpS(k.saldoAwal)}</td></tr>
       <tr class="sec"><td colspan="2">Arus kas dari aktivitas operasi</td></tr>
       ${baris(k.operasi) || `<tr><td class="ind meta" colspan="2">Tidak ada</td></tr>`}
       <tr class="jml"><td>Kas bersih dari operasi</td><td class="${cls(k.totalOperasi)}">${rpS(k.totalOperasi)}</td></tr>
@@ -227,16 +227,16 @@
       ${baris(k.pendanaan) || `<tr><td class="ind meta" colspan="2">Tidak ada</td></tr>`}
       <tr class="jml"><td>Kas bersih dari pendanaan</td><td class="${cls(k.totalPendanaan)}">${rpS(k.totalPendanaan)}</td></tr>
       <tr class="jml"><td>Kenaikan (penurunan) kas</td><td class="${cls(k.kenaikan)}">${rpS(k.kenaikan)}</td></tr>
-      </tbody><tfoot><tr><td>Saldo kas &amp; bank akhir</td><td class="n">${rpS(k.saldoAkhir)}</td></tr></tfoot></table></div>
-      <p class="${Math.round(cek - k.saldoAkhir) ? "kt-neg" : "kt-ok"}">${Math.round(cek - k.saldoAkhir) ? "Tidak cocok dengan saldo rekening: " + rpS(cek) : "Cocok dengan jumlah saldo Bank Utama + Kas Kecil per " + fmtD(parseTgl(s))}</p>
-      <p class="meta">Transfer antar rekening tidak dihitung (hanya memindahkan kas). Rincian per rekening ada di halaman Kas &amp; Bank.</p>`;
+      </tbody><tfoot><tr><td>Saldo kas akhir</td><td class="n">${rpS(k.saldoAkhir)}</td></tr></tfoot></table></div>
+      <p class="${Math.round(cek - k.saldoAkhir) ? "kt-neg" : "kt-ok"}">${Math.round(cek - k.saldoAkhir) ? "Tidak cocok dengan saldo Kas: " + rpS(cek) : "Cocok dengan saldo Kas per " + fmtD(parseTgl(s))}</p>
+      <p class="meta">Rincian mutasi ada di halaman Kas.</p>`;
   }
   function csvAK(jur) {
     const [d, s] = rentang(),
       k = KEU.arusKas(d, s, jur);
     const rows = [
       ["Laporan arus kas", labelPeriode()],
-      ["Saldo kas & bank awal", k.saldoAwal],
+      ["Saldo kas awal", k.saldoAwal],
       ["Aktivitas operasi", ""],
     ];
     k.operasi.forEach((r) => rows.push(r));
@@ -248,7 +248,7 @@
     rows.push(
       ["Kas bersih dari pendanaan", k.totalPendanaan],
       ["Kenaikan (penurunan) kas", k.kenaikan],
-      ["Saldo kas & bank akhir", k.saldoAkhir],
+      ["Saldo kas akhir", k.saldoAkhir],
     );
     return [rows, "arus-kas-" + (pM < 0 ? pY : pY + "-" + pad2(pM + 1))];
   }

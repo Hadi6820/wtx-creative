@@ -278,7 +278,7 @@
     else {
       BD.pastikanKlien(klien, { kontak: data.kontak });
       arr.push({
-        id: BD.nextId(arr),
+        id: BD.nextDealId(),
         klien: BD.pastikanKlien(klien).nama,
         tahap: $("#fTahap").value,
         ...data,
@@ -317,6 +317,10 @@
       return renderAll();
     }
     if (act === "hapus") {
+      if (d.tahap === "menang")
+        return alert(
+          `${d.klien} sudah menang dan masuk arsip perusahaan, jadi tidak bisa dihapus.`,
+        );
       const pt = d.tahap === "menang" ? BD.piutangDeal(d.id) : null;
       if (pt && pt.dibayar > 0)
         return alert(

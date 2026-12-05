@@ -257,7 +257,12 @@
   // Data (pengajuan & pemakaian) dibuat otomatis dari Januari oleh keuangan-data.js (seed acak per bulan, tanpa data statis).
   // Tambahkan <script src=".../keuangan-data.js"></script> setelah bd-data.js dan sebelum file ini.
   if (!db || !Array.isArray(db.items) || !Array.isArray(db.pakai)) {
-    db = { ver: 5, items: [], pakai: [], simBulan: [] };
+    db = {
+      ver: typeof KEU !== "undefined" ? KEU.VERSI : 11,
+      items: [],
+      pakai: [],
+      simBulan: [],
+    };
     simpan();
   }
   db.items.forEach((i) => {

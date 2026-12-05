@@ -103,7 +103,12 @@
 
   // Data dibuat otomatis oleh keuangan-data.js (seed acak dari Januari). db kosong jika modul itu belum dimuat.
   if (!db || !Array.isArray(db.items))
-    db = { ver: 6, items: [], abaikan: [], simBulan: [] };
+    db = {
+      ver: typeof KEU !== "undefined" ? KEU.VERSI : 11,
+      items: [],
+      abaikan: [],
+      simBulan: [],
+    };
   if (!Array.isArray(db.abaikan)) db.abaikan = []; // termin yang sengaja dihapus: tidak dibuat ulang
   simpan();
 
@@ -605,7 +610,7 @@
         <label class="fx-f">Tanggal terbit<input class="fx-in" id="ivTgl" type="date" required></label>
         <label class="fx-f">Jatuh tempo<input class="fx-in" id="ivTempo" type="date" required></label>
         <label class="fx-f">Diskon (Rp)<input class="fx-in" id="ivDiskon" type="number" min="0" step="1000" value="0"></label>
-        <label class="fx-f" style="justify-content:flex-end"><span><input type="checkbox" id="ivPpn"> Kenakan PPN ${PPN_PERSEN}%</span></label>
+        <label class="fx-f" hidden><span><input type="checkbox" id="ivPpn"></span></label>
       </div>
       <div class="fx-sec"><h4>Rincian</h4><div id="ivLines"></div>
         <button class="fx-btn s" type="button" id="ivTambah">+ Tambah baris</button></div>

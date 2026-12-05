@@ -102,21 +102,15 @@
     const pakaiAng = jur
       .filter((e) => dlm(e) && e.sumber === "Anggaran")
       .reduce((a, e) => a + e.jumlah, 0);
-    const bank = KEU.saldoRek("bank", hi, jur),
-      kas = KEU.saldoRek("kas", hi, jur);
+    const kas = KEU.saldoKas(hi, jur);
     const label = pM < 0 ? "Tahun " + pY : BLN[pM] + " " + pY;
     $("#sub").textContent = "Ringkasan keuangan · " + label;
     const items = [
       [
-        "Saldo kas & bank",
+        "Saldo kas",
         "var(--acc)",
-        rpS(bank + kas),
-        "Bank " +
-          rp(bank) +
-          " · kas kecil " +
-          rp(kas) +
-          " · periode " +
-          rpS(ak.kenaikan),
+        rpS(kas),
+        "Perubahan periode ini " + rpS(ak.kenaikan),
       ],
       [
         "Pendapatan",

@@ -12,7 +12,7 @@
     />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <title>Kas & Bank · Finance WTX</title>
+    <title>Kas · Finance WTX</title>
     <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
     <link
       href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
@@ -28,8 +28,10 @@
           <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
           <div class="fx-head" style="flex: 1">
             <div>
-              <h1>Kas &amp; Bank</h1>
-              <div class="meta" id="sub">Saldo, mutasi, dan rekonsiliasi</div>
+              <h1>Kas</h1>
+              <div class="meta" id="sub">
+                Saldo, mutasi, dan hitung fisik kas
+              </div>
             </div>
             <div class="acts">
               <button class="fx-btn" id="btnCsv" type="button">
@@ -45,44 +47,35 @@
         <div class="fx-tools">
           <select class="fx-in" id="selM" aria-label="Bulan"></select>
           <select class="fx-in" id="selY" aria-label="Tahun"></select>
-          <div class="tabs" id="tabs"></div>
         </div>
 
         <section class="stats" id="stats"></section>
 
         <section class="panel">
-          <h3>Rekonsiliasi</h3>
+          <h3>Hitung fisik kas</h3>
           <div id="rekon"></div>
         </section>
 
         <section class="panel">
-          <h3>Mutasi rekening</h3>
+          <h3>Mutasi kas</h3>
           <div class="meta" id="mutN" style="margin: -8px 0 8px"></div>
           <div id="mutasi"></div>
         </section>
       </div>
     </div>
 
-    <!-- Form transaksi kas & bank -->
+    <!-- Form transaksi kas -->
     <dialog id="dlgForm" class="fx-dlg">
       <form id="frm" autocomplete="off">
-        <h3>Catat transaksi kas &amp; bank</h3>
+        <h3>Catat transaksi kas</h3>
         <div class="meta">
-          Pembayaran utang/piutang, anggaran, reimbursement, dan gaji sudah
-          otomatis masuk. Di sini hanya untuk transaksi lain.
+          Pembayaran utang/piutang, anggaran, dan gaji sudah otomatis masuk. Di
+          sini hanya untuk transaksi lain.
         </div>
         <div class="fx-grid">
           <label class="fx-f w"
             >Jenis
             <select class="fx-in" id="kJenis"></select>
-          </label>
-          <label class="fx-f" id="lblRek"
-            >Rekening
-            <select class="fx-in" id="kRek"></select>
-          </label>
-          <label class="fx-f" id="lblKe"
-            >Ke rekening
-            <select class="fx-in" id="kKe"></select>
           </label>
           <label class="fx-f"
             >Tanggal

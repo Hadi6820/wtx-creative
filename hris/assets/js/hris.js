@@ -170,9 +170,12 @@ function putuskanCuti(no, status, catatan, oleh) {
 // Untuk akun yang login, absensi HARI INI hanya dari klik absen (belum klik = belum masuk).
 // Cuti/izin berstatus Disetujui menjadi baris "izin" (sumber "cuti") pada hari kerja yang sudah lewat/hari ini,
 // kecuali di hari itu ada absen/koreksi nyata. Jadi cuti tidak pernah dihitung alpa oleh payroll.
-function absensiGabung(e, m, y) {
+// Parameter riil = true hanya untuk riwayat pribadi di Portal Pegawai: absensi HARI INI milik akun login hanya dari klik absen.
+// Semua perhitungan lain (payroll, timesheet, dashboard, jurnal gaji) memakai data netral supaya sama untuk semua akun.
+function absensiGabung(e, m, y, riil = false) {
   const rec = store.get("absensi", {});
   const hariIniKu = (r) =>
+    riil &&
     e.id === ME &&
     y === TODAY.getFullYear() &&
     m === TODAY.getMonth() &&
@@ -212,19 +215,52 @@ function absensiGabung(e, m, y) {
   return out.sort((a, b) => a.d - b.d);
 }
 
-function rekap(rows) {
+// Aturan: hari "Izin" (bukan cuti tahunan dan bukan sakit) lebih dari 12 hari dalam setahun dihitung ALPA.
+// Hari yang melewati batas dihitung berurutan sejak Januari. Mengembalikan jumlah hari izin di bulan m yang berubah jadi alpa.
+const BATAS_IZIN_TAHUN = 12;
+function izinKeAlpa(e, m, y) {
+  const kunci = "izin|" + e.id + "|" + m + "|" + y + "|" + tglKey(TODAY);
+  if (_cutiMemo[kunci] !== undefined) return _cutiMemo[kunci];
+  const izinan = cutiPegawai(e.id, y).filter(
+    (c) => c.status === "Disetujui" && c.jenis === "Izin",
+  );
+  let hitung = 0,
+    lebih = 0;
+  for (let mm = 0; mm <= m; mm++) {
+    absensiGabung(e, mm, y).forEach((r) => {
+      if (r.st !== "izin") return;
+      const t = tglKey(new Date(y, mm, r.d));
+      if (!izinan.some((c) => c.mulai <= t && t <= c.selesai)) return;
+      hitung++;
+      if (mm === m && hitung > BATAS_IZIN_TAHUN) lebih++;
+    });
+  }
+  _cutiMemo[kunci] = lebih;
+  return lebih;
+}
+
+// rekap(rows) = hitungan mentah. rekap(rows, e, m, y) = sudah menerapkan aturan izin > 12 hari jadi alpa (sama dengan payroll).
+function rekap(rows, e, m, y) {
   const h = rows.filter((r) => r.st === "hadir");
-  return {
+  const r = {
     hadir: h.length,
-    telat: h.filter((r) => r.masuk > TELAT_LEWAT).length,
-    izin: rows.filter((r) => r.st === "izin").length,
-    alpa: rows.filter((r) => r.st === "alpa").length,
+    telat: h.filter((x) => x.masuk > TELAT_LEWAT).length,
+    izin: rows.filter((x) => x.st === "izin").length,
+    alpa: rows.filter((x) => x.st === "alpa").length,
+    izinAlpa: 0,
     menit: h.reduce(
-      (a, r) =>
-        a + (r.keluar !== undefined ? Math.max(0, r.keluar - r.masuk - 60) : 0),
+      (a, x) =>
+        a + (x.keluar !== undefined ? Math.max(0, x.keluar - x.masuk - 60) : 0),
       0,
     ),
   };
+  if (e) {
+    const k = Math.min(izinKeAlpa(e, m, y), r.izin);
+    r.izin -= k;
+    r.alpa += k;
+    r.izinAlpa = k;
+  }
+  return r;
 }
 
 // Pengajuan cuti/izin otomatis diturunkan dari baris "izin" pada absensi (data seed rng + koreksi yang disetujui),
