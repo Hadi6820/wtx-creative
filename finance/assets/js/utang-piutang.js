@@ -498,6 +498,8 @@
             rp(dibayar(it)) +
             ").",
         );
+      // tenggat diubah manual -> berhenti mengikuti aturan otomatis BD (selesai + 15–30 hari)
+      if (it.tempoOtomatis && data.tempo !== it.tempo) it.tempoOtomatis = false;
       Object.assign(it, data);
     } else {
       db.items.push({
@@ -868,9 +870,10 @@
       if (ev.target === d) d.close();
     });
   });
-  // Ganti hari otomatis: status jatuh tempo ikut diperbarui
+  // Ganti hari otomatis: pembayaran terencana dicairkan dan status jatuh tempo ikut diperbarui
   setInterval(() => {
     TODAY = dayStart(new Date());
+    if (typeof KEU !== "undefined" && KEU.cairkanTunda) KEU.cairkanTunda(db);
     sinkron();
     simpan();
     renderAll();

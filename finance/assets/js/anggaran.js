@@ -48,12 +48,18 @@
     "Lainnya",
   ];
   // Jabatan (sesuai kolom "jabatan" di EMP) yang boleh menyetujui/menolak pengajuan
-  const PENYETUJU = ["CEO", "Head of Finance"];
-  // Pengajuan divisi Creative (anggaran proyek klien) disetujui/ditolak oleh jabatan ini, bukan Finance
-  const PENYETUJU_CREATIVE = ["Creative Director", "CEO"];
-  // Pengajuan divisi Business Development: hanya dua jabatan ini (sesuai kolom "jabatan" di EMP)
-  const PENYETUJU_BD = ["Business Development Manager", "CEO"];
-  // false = pengaju tidak boleh menyetujui pengajuannya sendiri (pemisahan tugas)
+  // Kepala divisi (sesuai kolom "jabatan" di EMP). Kepala divisi memegang kartu anggaran divisinya:
+  // dia yang menyetujui pengajuan staf dan mencatat pengeluaran, TANPA menunggu approval Finance.
+  // Finance hanya menetapkan pagu bulanan dan memantau. CEO tetap boleh menyetujui divisi mana pun.
+  const KEPALA_DIVISI = {
+    Creative: ["Creative Director"],
+    "Business Development": ["Business Development Manager"],
+    HR: ["Head of HR & IT Support"],
+    IT: ["Head of HR & IT Support"],
+    Finance: ["Head of Finance"],
+    Umum: ["Head of Finance"],
+  };
+  // false = staf tidak boleh menyetujui pengajuannya sendiri. Kepala divisi selalu boleh (tanggung jawab divisi).
   const BOLEH_SETUJUI_SENDIRI = false;
   // Akun IT punya akses penuh untuk pengecekan sistem (lihat adalahIT). true = IT juga boleh menyetujui pengajuannya sendiri;
   // ubah ke false sebelum dipakai sungguhan supaya pemisahan tugas berlaku untuk semua akun.
@@ -76,9 +82,17 @@
     document.body.dataset.portal === "creative" ||
     /(^|\/)creative(\/|$)/i.test(location.pathname);
   // <body data-divisi="Creative">: halaman hanya menampilkan satu divisi (filter, form, dan panel dikunci ke divisi itu)
-  const DIV_KUNCI = DIVISI.includes(document.body.dataset.divisi)
-    ? document.body.dataset.divisi
-    : null;
+  const DIV_LIST = String(document.body.dataset.divisi || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((d) => DIVISI.includes(d));
+  const DIV_KUNCI = DIV_LIST.length === 1 ? DIV_LIST[0] : null;
+  // divisi yang tampil di daftar (Finance melihat semua) dan yang boleh dipilih di form
+  const LIHAT =
+    document.body.dataset.panelDivisi === "semua" || !DIV_LIST.length
+      ? DIVISI
+      : DIV_LIST;
+  const FORM_DIV = DIV_LIST.length ? DIV_LIST : DIVISI;
   // <body data-tinjau="tidak">: halaman ini tidak menampilkan aksi setujui/tolak
   const TINJAU = document.body.dataset.tinjau !== "tidak";
   // <body data-panel-divisi="semua">: panel anggaran bulanan menampilkan semua divisi walau halaman terkunci ke satu divisi (halaman Finance)
@@ -188,36 +202,40 @@
     !!USER && !PORTAL_CREATIVE && divisiDefault(USER.jabatan) !== "Creative";
 
   // Penyetuju tergantung divisi pengajuan: Creative -> Creative Director / CEO; BD -> Business Development Manager / CEO; divisi lain -> CEO / Head of Finance
-  const jabatanPenyetuju = (div, jabatan) => {
-    if (div === "Creative") return PENYETUJU_CREATIVE.includes(jabatan);
-    if (div === "Business Development") return PENYETUJU_BD.includes(jabatan);
-    return PENYETUJU.includes(jabatan);
-  };
+  // Penyetuju = kepala divisi pengajuan itu, atau CEO. Finance tidak ikut menyetujui divisi lain.
+  const adalahKepala = (div) =>
+    !!USER && (KEPALA_DIVISI[div] || []).includes(USER.jabatan);
+  const jabatanPenyetuju = (div, jabatan) =>
+    jabatan === "CEO" || (KEPALA_DIVISI[div] || []).includes(jabatan);
   const adalahPenyetuju = (it) =>
     TINJAU &&
     !!USER &&
     !!it &&
     (adalahIT || jabatanPenyetuju(it.divisi, USER.jabatan || ""));
-  // Menyetujui/menolak: hanya penyetuju divisi pengajuan itu, dan bukan pengajunya sendiri
+  // Menyetujui/menolak: penyetuju divisi itu. Kepala divisi boleh menyetujui punya sendiri; staf/CEO tidak.
   const bolehSetuju = (it) =>
     adalahPenyetuju(it) &&
     (BOLEH_SETUJUI_SENDIRI ||
       (adalahIT && IT_BOLEH_SETUJUI_SENDIRI) ||
+      adalahKepala(it.divisi) ||
       it.oleh !== AKU);
-  // Mengubah isi, mengajukan, menarik, dan menghapus pengajuan: hanya orang yang mengajukan (pembuat)
+  // Mengubah isi, mengajukan, menarik, dan menghapus pengajuan: hanya pembuatnya
   const bolehKelola = (it) => AKU !== null && (it.oleh === AKU || adalahIT);
-  // Mengajukan anggaran baru: pegawai terdaftar; di halaman yang terkunci ke satu divisi (Creative, BD) hanya pegawai divisi itu
+  // Mengajukan anggaran: pegawai terdaftar dari divisi yang ditangani halaman ini
   const bolehAjukan = () =>
     AKU !== null &&
-    (adalahIT || !DIV_KUNCI || divisiDefault(USER.jabatan) === DIV_KUNCI);
+    (adalahIT ||
+      !DIV_LIST.length ||
+      DIV_LIST.includes(divisiDefault(USER.jabatan)));
   const pesanBukanDivisi = () =>
-    "Anggaran divisi " +
-    DIV_KUNCI +
-    " hanya bisa diajukan oleh tim " +
-    DIV_KUNCI +
-    ".";
-  // Mencatat pemakaian anggaran yang sudah disetujui: pengaju anggaran tersebut atau penyetuju
-  const bolehPakai = (it) => bolehKelola(it) || adalahPenyetuju(it);
+    "Halaman ini untuk anggaran divisi " +
+    DIV_LIST.join(" / ") +
+    ". Ajukan lewat portal divisi kamu.";
+  // Mencatat / menghapus pemakaian (pengeluaran dari kartu divisi): hanya kepala divisi (atau CEO/IT)
+  const bolehPakai = (it) =>
+    !!USER &&
+    !!it &&
+    (adalahIT || adalahKepala(it.divisi) || USER.jabatan === "CEO");
   // Mengatur pagu bulanan tiap divisi: hanya di halaman Finance (panel semua divisi); tim Finance, CEO, atau IT
   const bolehAturPagu =
     PANEL_SEMUA &&
@@ -354,7 +372,10 @@
   };
   const dasar = () =>
     db.items.filter(
-      (it) => dalamPeriode(it) && (fDiv === "semua" || it.divisi === fDiv),
+      (it) =>
+        dalamPeriode(it) &&
+        LIHAT.includes(it.divisi) &&
+        (fDiv === "semua" || it.divisi === fDiv),
     );
 
   // ---------- Render ----------
@@ -369,13 +390,14 @@
     for (let y = TODAY.getFullYear() + 1; y >= MIN_YEAR; y--)
       ys += `<option value="${y}"${y === pY ? " selected" : ""}>${y}</option>`;
     $("#selY").innerHTML = ys;
-    $("#selDiv").innerHTML = DIV_KUNCI
-      ? `<option selected>${esc(DIV_KUNCI)}</option>`
-      : `<option value="semua">Semua divisi</option>` +
-        DIVISI.map(
-          (d) => `<option${d === fDiv ? " selected" : ""}>${esc(d)}</option>`,
-        ).join("");
-    $("#selDiv").disabled = !!DIV_KUNCI;
+    $("#selDiv").innerHTML =
+      LIHAT.length === 1
+        ? `<option selected>${esc(LIHAT[0])}</option>`
+        : `<option value="semua">Semua divisi</option>` +
+          LIHAT.map(
+            (d) => `<option${d === fDiv ? " selected" : ""}>${esc(d)}</option>`,
+          ).join("");
+    $("#selDiv").disabled = LIHAT.length === 1;
   }
 
   function renderTabs() {
@@ -462,24 +484,25 @@
   // (Finance): semua divisi + baris total. "Semua bulan" = pagu setahun (12 bulan).
   function renderDivisi() {
     const semuaBulan = pM < 0,
-      nBulan = semuaBulan ? 12 : 1,
       periode = db.items.filter(dalamPeriode),
       label = semuaBulan ? "Setahun " + pY : BLN[pM] + " " + pY,
-      tampilSemua = !DIV_KUNCI || PANEL_SEMUA,
-      daftar = tampilSemua ? DIVISI : [DIV_KUNCI];
+      daftar = LIHAT,
+      tampilSemua = daftar.length > 1;
     const judul = $("#divTitle"),
       sub = $("#divSub");
     if (judul)
       judul.textContent = tampilSemua
         ? "Anggaran bulanan per divisi"
-        : "Anggaran bulanan divisi " + DIV_KUNCI;
+        : "Anggaran bulanan divisi " + daftar[0];
     if (sub)
       sub.textContent =
         label +
         " · pagu " +
         (semuaBulan ? "setahun" : "bulanan") +
         " vs anggaran disetujui dan terpakai" +
-        (tampilSemua ? " · semua divisi" : "");
+        (document.body.dataset.panelDivisi === "semua"
+          ? " · semua divisi"
+          : "");
     const baris = daftar.map((d) => {
       const its = periode.filter((i) => i.divisi === d),
         ok = its.filter((i) => i.status === "disetujui");
@@ -562,7 +585,7 @@
                 .map(
                   (p) =>
                     `<div class="fx-line"><span>${esc(p.ket)}<small>${fmtTgl(p.tgl)} · ${esc(namaEmp(p.oleh))}</small></span><b>${rp(p.jumlah)}</b>${
-                      p.oleh === AKU || adalahPenyetuju(it)
+                      p.oleh === AKU || bolehPakai(it)
                         ? `<button class="fx-btn s d" data-act="hapus-pakai" data-pid="${p.id}" aria-label="Hapus pemakaian">Hapus</button>`
                         : "<span></span>"
                     }</div>`,
@@ -578,7 +601,7 @@
               <button class="fx-btn p" data-act="tambah-pakai">Catat</button>
             </div>
             <div class="fx-err" id="detErr" aria-live="polite"></div>`
-                : `<div class="meta" style="margin-top:8px">Pemakaian hanya bisa dicatat oleh pengaju anggaran atau penyetuju.</div>`
+                : `<div class="meta" style="margin-top:8px">Pemakaian dari kartu divisi hanya dicatat oleh kepala divisi.</div>`
             }
           </div>`
         : "";
@@ -618,13 +641,22 @@
     $("#dlgDet").showModal();
   }
 
+  // Tombol kedua form: kepala divisi langsung mencatat (disetujui), staf mengajukan ke kepala divisi
+  function labelAjukan() {
+    const b = document.querySelector('#frm button[value="ajukan"]');
+    if (b)
+      b.textContent = adalahKepala($("#fDivisi").value)
+        ? "Simpan & catat (langsung disetujui)"
+        : "Simpan & ajukan ke kepala divisi";
+  }
+
   // ---------- Form ----------
   function bukaForm(it, dealId) {
     if (it ? !bolehKelola(it) : !bolehAjukan()) {
       if (!it && AKU !== null) alert(pesanBukanDivisi());
       return;
     }
-    const hanyaUmum = !!DIV_KUNCI && DIV_KUNCI !== "Creative"; // portal divisi non-Creative: tanpa proyek klien
+    const hanyaUmum = DIV_LIST.length > 0 && !DIV_LIST.includes("Creative"); // portal non-Creative: tanpa proyek klien
     const pilihan =
       BDX && !hanyaUmum ? BDX.klienBerjalan().filter(dpOkDeal) : [];
     if (!it && !pilihan.length && !bolehUmum())
@@ -655,10 +687,10 @@
     $("#fProyek").disabled = !!it; // proyek tidak diubah setelah diajukan
     $("#frmTitle").textContent = it ? "Ubah anggaran" : "Ajukan anggaran";
     $("#frmOleh").textContent = "Diajukan oleh: " + namaEmp(it ? it.oleh : AKU);
-    $("#fDivisi").innerHTML = (DIV_KUNCI ? [DIV_KUNCI] : DIVISI)
-      .map((d) => `<option>${esc(d)}</option>`)
-      .join("");
-    $("#fDivisi").disabled = !!DIV_KUNCI;
+    $("#fDivisi").innerHTML = FORM_DIV.map(
+      (d) => `<option>${esc(d)}</option>`,
+    ).join("");
+    $("#fDivisi").disabled = FORM_DIV.length === 1;
     $("#fKategori").innerHTML = KATEGORI.map(
       (k) => `<option>${esc(k)}</option>`,
     ).join("");
@@ -668,8 +700,13 @@
       : d0
         ? "Biaya produksi — " + d0.klien
         : "";
-    $("#fDivisi").value =
-      DIV_KUNCI || (it ? it.divisi : divisiDefault((USER || {}).jabatan || ""));
+    const divAwal = divisiDefault((USER || {}).jabatan || "");
+    $("#fDivisi").value = it
+      ? it.divisi
+      : FORM_DIV.includes(divAwal)
+        ? divAwal
+        : FORM_DIV[0];
+    labelAjukan();
     $("#fKategori").value = it ? it.kategori : KATEGORI[0];
     $("#fPeriode").value = it
       ? it.periode
@@ -782,8 +819,12 @@
       db.items.push(it);
     }
     if (ajukan) {
-      it.status = "diajukan";
       catat(it, "Diajukan");
+      if (adalahKepala(it.divisi)) {
+        it.status = "disetujui"; // kepala divisi memegang kartu divisi: tanpa approval Finance
+        it.alasan = "";
+        catat(it, "Disetujui (kepala divisi)");
+      } else it.status = "diajukan";
     } else it.status = "draft";
     simpan();
     // arahkan filter ke periode anggaran yang baru disimpan supaya langsung terlihat
@@ -808,9 +849,12 @@
       return;
     if (act === "tambah-pakai" && !bolehPakai(it)) return;
     if (act === "ajukan") {
-      it.status = "diajukan";
       it.alasan = "";
       catat(it, "Diajukan");
+      if (adalahKepala(it.divisi)) {
+        it.status = "disetujui";
+        catat(it, "Disetujui (kepala divisi)");
+      } else it.status = "diajukan";
     } else if (act === "tarik") {
       it.status = "draft";
       catat(it, "Ditarik ke draf");
@@ -873,7 +917,7 @@
       });
     } else if (act === "hapus-pakai") {
       const p = db.pakai.find((x) => x.id === el.dataset.pid);
-      if (!p || !(p.oleh === AKU || adalahPenyetuju(it))) return;
+      if (!p || !bolehPakai(it)) return;
       if (!confirm("Hapus pemakaian “" + p.ket + "”?")) return;
       db.pakai = db.pakai.filter((x) => x.id !== p.id);
     } else return;
@@ -1068,7 +1112,7 @@
 
   function unduhJurnal() {
     const semuaBulan = pM < 0,
-      daftar = !DIV_KUNCI || PANEL_SEMUA ? DIVISI : [DIV_KUNCI],
+      daftar = LIHAT,
       keys = semuaBulan
         ? Array.from({ length: 12 }, (_, i) => perKey(pY, i))
         : [perKey(pY, pM)],
@@ -1279,6 +1323,7 @@
       "Akun yang login tidak terdaftar sebagai pegawai, jadi anggaran hanya bisa dilihat.";
   }
   $("#frmBatal").onclick = () => $("#dlgForm").close();
+  $("#fDivisi").addEventListener("change", labelAjukan);
   ["dlgForm", "dlgDet"].forEach((id) => {
     const d = $("#" + id);
     d.addEventListener("click", (ev) => {
@@ -1312,21 +1357,13 @@
   });
   if ($("#sub") && AKU !== null)
     $("#sub").textContent =
-      (!bolehAjukan()
-        ? "Anggaran divisi " +
-          DIV_KUNCI +
-          " diajukan oleh tim " +
-          DIV_KUNCI +
-          ". Halaman ini hanya bisa dilihat dan ditinjau oleh penyetuju."
-        : PORTAL_CREATIVE
-          ? "Ajukan anggaran proyek klien. Disetujui Creative Director atau CEO dan memakai anggaran bulanan divisi Creative"
-          : DIV_KUNCI === "Business Development"
-            ? "Ajukan anggaran operasional divisi Business Development. Disetujui Business Development Manager atau CEO dan memakai anggaran bulanan divisi BD"
-            : DIV_KUNCI === "Finance"
-              ? "Ajukan anggaran operasional divisi Finance. Disetujui Head of Finance atau CEO dan memakai anggaran bulanan divisi Finance"
-              : DIV_KUNCI === "HR"
-                ? "Ajukan anggaran operasional divisi HR. Disetujui Head of Finance atau CEO dan memakai anggaran bulanan divisi HR"
-                : "Susun, ajukan, dan pantau anggaran bulanan per divisi") +
+      (PANEL_SEMUA
+        ? "Pantau anggaran semua divisi. Finance menetapkan pagu bulanan; pengeluaran dicatat kepala divisi tanpa approval Finance"
+        : !bolehAjukan()
+          ? "Halaman ini hanya bisa dilihat. Ajukan lewat portal divisi kamu"
+          : DIV_LIST.some(adalahKepala)
+            ? "Kamu kepala divisi: anggaran yang kamu catat langsung disetujui dan pengeluaran dari kartu divisi dicatat di sini, tanpa approval Finance"
+            : "Ajukan anggaran ke kepala divisi. Disetujui kepala divisi (tanpa menunggu Finance) dan dipotong dari pagu bulanan divisi") +
       (bolehAturPagu ? " · Bisa mengatur anggaran bulanan tiap divisi" : "") +
       (adalahIT ? " · Akses IT: penuh" : "");
 

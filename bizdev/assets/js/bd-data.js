@@ -23,7 +23,7 @@
 // =============================================================================
 (function () {
   // ---------- Pengaturan ----------
-  const VERSI_SEED = 2;
+  const VERSI_SEED = 3;
   // true = data demo ikut "bergerak" tiap minggu (lead baru, deal maju, menang/kalah, proyek selesai, meeting baru).
   // Hasilnya deterministik per nomor minggu, dan minggu yang terlewat dikejar otomatis saat halaman dibuka.
   const SEED_MINGGUAN = true;
@@ -225,6 +225,7 @@
           id: i.id,
           no: i.no,
           dealId: i.dealId,
+          lepas: !i.dealId, // true = invoice di luar kontrak pipeline
           jumlah: i.jumlah,
           dibayar,
           sisa,
@@ -566,7 +567,7 @@
     const DEAL = [
       [
         1,
-        "Kopi Senja",
+        "Kelana Roastery",
         "Ibu Rani",
         "Campaign Ramadan + redesign logo",
         45e6,
@@ -576,7 +577,7 @@
       ],
       [
         2,
-        "Bank Nusa",
+        "Elarion Trust Bank",
         "Pak Hendra",
         "Dokumentasi event kuartalan",
         28e6,
@@ -586,7 +587,7 @@
       ],
       [
         3,
-        "Gaya Studio",
+        "Vireo Atelier",
         "Kak Dinda",
         "Paket reels 3 bulan",
         18e6,
@@ -596,7 +597,7 @@
       ],
       [
         4,
-        "Nada Records",
+        "Kasetta Records",
         "Mas Bagas",
         "Video klip single baru",
         35e6,
@@ -606,7 +607,7 @@
       ],
       [
         5,
-        "Toko Segar",
+        "Verdant Mart",
         "Bu Maya",
         "Foto katalog musim gugur",
         12e6,
@@ -616,7 +617,7 @@
       ],
       [
         6,
-        "PT Maju Jaya",
+        "Halcyon Group",
         "Pak Teguh",
         "Video profil anak perusahaan",
         30e6,
@@ -626,7 +627,7 @@
       ],
       [
         7,
-        "Batik Lestari",
+        "Wastra Kawung",
         "Bu Sekar",
         "Foto produk koleksi baru",
         15e6,
@@ -637,7 +638,7 @@
       ],
       [
         8,
-        "Hotel Medan Indah",
+        "Grand Aurelia Hotel",
         "Pak Rudi",
         "Video promosi paket menginap",
         22e6,
@@ -647,7 +648,7 @@
       ],
       [
         9,
-        "Kopi Nusantara",
+        "Tandem Coffee Lab",
         "Pak Andre",
         "Paket konten 1 bulan",
         12e6,
@@ -658,7 +659,7 @@
       ],
       [
         10,
-        "PT Maju Bersama",
+        "Mandala Kinetik",
         "Bu Lestari",
         "Video company profile",
         18.5e6,
@@ -669,7 +670,7 @@
       ],
       [
         11,
-        "Dinas Pariwisata",
+        "Dinas Pariwisata Sumut",
         "Pak Surya",
         "Dokumentasi event",
         8e6,
@@ -680,7 +681,7 @@
       ],
       [
         12,
-        "Café Senja",
+        "Meja Sembilan",
         "Kak Tiara",
         "Foto menu & produk",
         6e6,
@@ -711,25 +712,25 @@
       [
         1,
         "Negosiasi paket Campaign Ramadan",
-        "Kopi Senja",
+        "Kelana Roastery",
         1,
         "10:00",
         "11:30",
-        "Kafe Kopi Senja",
+        "Kelana Roastery, Jl. Pemuda",
       ],
       [
         2,
         "Presentasi proposal dokumentasi event",
-        "Bank Nusa",
+        "Elarion Trust Bank",
         3,
         "14:00",
         "15:00",
-        "Kantor Bank Nusa",
+        "Kantor Elarion Trust Bank",
       ],
       [
         3,
         "Review proposal paket reels",
-        "Gaya Studio",
+        "Vireo Atelier",
         5,
         "11:00",
         "12:00",
@@ -738,7 +739,7 @@
       [
         4,
         "Presentasi konsep video klip",
-        "Nada Records",
+        "Kasetta Records",
         10,
         "15:00",
         "16:30",
@@ -747,27 +748,27 @@
       [
         5,
         "Kick-off proyek foto produk batik",
-        "Batik Lestari",
+        "Wastra Kawung",
         3,
         "13:00",
         "14:00",
-        "Toko Batik Lestari",
+        "Butik Wastra Kawung",
         { catatan: "Dijadwalkan; proyek mulai setelah DP 50% masuk." },
       ],
       [
         6,
         "Kick-off video company profile",
-        "PT Maju Bersama",
+        "Mandala Kinetik",
         -9,
         "10:00",
         "11:00",
-        "Kantor PT Maju Bersama",
+        "Kantor Mandala Kinetik",
         { catatan: "Brief disepakati, shooting dua hari." },
       ],
       [
         7,
         "Follow-up pembayaran termin 2",
-        "Kopi Nusantara",
+        "Tandem Coffee Lab",
         2,
         "09:30",
         "10:00",
@@ -776,16 +777,16 @@
       [
         8,
         "Konfirmasi pencairan dana dokumentasi event",
-        "Dinas Pariwisata",
+        "Dinas Pariwisata Sumut",
         4,
         "13:00",
         "14:00",
-        "Kantor Dinas Pariwisata",
+        "Kantor Dinas Pariwisata Sumut",
       ],
       [
         9,
         "Review rough cut company profile",
-        "PT Maju Bersama",
+        "Mandala Kinetik",
         7,
         "14:00",
         "15:30",
@@ -794,11 +795,11 @@
       [
         10,
         "Perkenalan layanan foto katalog",
-        "Toko Segar",
+        "Verdant Mart",
         12,
         "11:00",
         "12:00",
-        "Toko Segar",
+        "Verdant Mart",
       ],
     ];
     simpanJadwal(
@@ -821,117 +822,117 @@
     const KLIEN = [
       [
         1,
-        "Kopi Senja",
+        "Kelana Roastery",
         "Makanan & minuman",
         "Ibu Rani",
         "0812-3000-0101",
-        "rani@kopisenja.example",
+        "rani@kelanaroastery.example",
         "Jl. Pemuda No. 8, Medan",
-        "Pemilik kafe, cepat membalas WhatsApp.",
+        "Pemilik roastery, cepat membalas WhatsApp.",
         -75,
       ],
       [
         2,
-        "Bank Nusa",
+        "Elarion Trust Bank",
         "Perbankan",
         "Pak Hendra",
         "0813-3000-0202",
-        "hendra@banknusa.example",
+        "hendra@elarionbank.example",
         "Jl. Imam Bonjol No. 21, Medan",
         "Keputusan lewat divisi marketing.",
         -60,
       ],
       [
         3,
-        "Gaya Studio",
+        "Vireo Atelier",
         "Fashion",
         "Kak Dinda",
         "0821-3000-0303",
-        "dinda@gayastudio.example",
+        "dinda@vireoatelier.example",
         "Jl. Ringroad No. 5, Medan",
         "",
         -45,
       ],
       [
         4,
-        "Nada Records",
+        "Kasetta Records",
         "Musik",
         "Mas Bagas",
         "0822-3000-0404",
-        "bagas@nadarecords.example",
+        "bagas@kasetta.example",
         "Jl. Gatot Subroto No. 33, Medan",
         "Suka konsep sinematik.",
         -30,
       ],
       [
         5,
-        "Toko Segar",
+        "Verdant Mart",
         "Ritel",
         "Bu Maya",
         "0852-3000-0505",
-        "maya@tokosegar.example",
+        "maya@verdantmart.example",
         "Jl. Sisingamangaraja No. 12, Medan",
         "Referensi dari klien lama.",
         -20,
       ],
       [
         6,
-        "PT Maju Jaya",
+        "Halcyon Group",
         "Korporasi",
         "Pak Teguh",
         "0853-3000-0606",
-        "teguh@majujaya.example",
+        "teguh@halcyongroup.example",
         "Kawasan Industri Medan (KIM) II",
         "",
         -15,
       ],
       [
         7,
-        "Batik Lestari",
+        "Wastra Kawung",
         "Fashion",
         "Bu Sekar",
         "0811-3000-0707",
-        "sekar@batiklestari.example",
+        "sekar@wastrakawung.example",
         "Jl. Kapten Muslim No. 40, Medan",
         "Pelanggan baru, potensi proyek lanjutan.",
         -50,
       ],
       [
         8,
-        "Hotel Medan Indah",
+        "Grand Aurelia Hotel",
         "Perhotelan",
         "Pak Rudi",
         "0812-3000-0808",
-        "rudi@hotelmedanindah.example",
+        "rudi@grandaurelia.example",
         "Jl. Diponegoro No. 2, Medan",
         "Memilih vendor lain; coba dekati lagi kuartal depan.",
         -40,
       ],
       [
         9,
-        "Kopi Nusantara",
+        "Tandem Coffee Lab",
         "Makanan & minuman",
         "Pak Andre",
         "0813-3000-0909",
-        "andre@kopinusantara.example",
+        "andre@tandemcoffee.example",
         "Jl. Asia No. 17, Medan",
         "",
         -70,
       ],
       [
         10,
-        "PT Maju Bersama",
+        "Mandala Kinetik",
         "Korporasi",
         "Bu Lestari",
         "0821-3000-1010",
-        "lestari@majubersama.example",
+        "lestari@mandalakinetik.example",
         "Jl. Sudirman No. 9, Medan",
         "Pengambil keputusan: Direktur Umum.",
         -35,
       ],
       [
         11,
-        "Dinas Pariwisata",
+        "Dinas Pariwisata Sumut",
         "Pemerintah",
         "Pak Surya",
         "0822-3000-1111",
@@ -942,11 +943,11 @@
       ],
       [
         12,
-        "Café Senja",
+        "Meja Sembilan",
         "Makanan & minuman",
         "Kak Tiara",
         "0852-3000-1212",
-        "tiara@cafesenja.example",
+        "tiara@mejasembilan.example",
         "Jl. Setia Budi No. 3, Medan",
         "",
         -100,
@@ -993,33 +994,26 @@
   }
 
   // ---------- Seed mingguan ----------
-  const AWAL = {
-    Warung: "Makanan & minuman",
-    Kedai: "Makanan & minuman",
-    Resto: "Makanan & minuman",
-    Toko: "Ritel",
-    Butik: "Fashion",
-    Studio: "Kreatif",
-    Galeri: "Kreatif",
-    Klinik: "Kesehatan",
-    Hotel: "Perhotelan",
-    Travel: "Pariwisata",
-    Sekolah: "Pendidikan",
-    Bengkel: "Otomotif",
-  };
-  const AKHIR = [
-    "Bintang",
-    "Harapan",
-    "Mitra Jaya",
-    "Sumber Rejeki",
-    "Nusantara",
-    "Karya",
-    "Prima",
-    "Sinar",
-    "Lestari",
-    "Cahaya",
-    "Berkah",
-    "Anugerah",
+  // Pool nama klien baru untuk generate mingguan: [nama, industri]
+  const NAMA_BARU = [
+    ["Lunara Skincare", "Kecantikan"],
+    ["Rimba Outdoor", "Outdoor & olahraga"],
+    ["Oraga Fitness", "Olahraga"],
+    ["Kintsugi Ceramics", "Kreatif"],
+    ["Pixel & Pine", "Kreatif"],
+    ["Sagara Seafood", "Makanan & minuman"],
+    ["Zenith Dental", "Kesehatan"],
+    ["Tamarind Boutique Hotel", "Perhotelan"],
+    ["Ketupat Labs", "Teknologi"],
+    ["Solstice Surf Camp", "Pariwisata"],
+    ["Bumi Aksara Kids", "Pendidikan"],
+    ["Garasi Neon", "Otomotif"],
+    ["Akar Wangi Spa", "Kecantikan"],
+    ["Duren Kingdom", "Makanan & minuman"],
+    ["Loka Tenun", "Fashion"],
+    ["Rakata Adventure", "Pariwisata"],
+    ["Hanami Ramen House", "Makanan & minuman"],
+    ["Orbit Gadget Hub", "Ritel"],
   ];
   const LAYANAN = [
     ["Foto produk", 6e6, 15e6],
@@ -1120,14 +1114,17 @@
           !deals.some((d) => sama(d.klien, k.nama) && isAktifDeal(d)) &&
           deals.some((d) => sama(d.klien, k.nama) && d.tahap === "menang"),
       );
-      let nama, awal;
+      let nama,
+        industri = "";
       if (lama.length && r() < 0.3) nama = pilih(r, lama).nama;
       else {
-        for (let c = 0; c < 30; c++) {
-          awal = pilih(r, Object.keys(AWAL));
-          nama = awal + " " + pilih(r, AKHIR);
-          if (!klien.some((k) => sama(k.nama, nama))) break;
-        }
+        const bebas = NAMA_BARU.filter(
+          ([n]) => !klien.some((k) => sama(k.nama, n)),
+        );
+        if (!bebas.length) continue;
+        const p = pilih(r, bebas);
+        nama = p[0];
+        industri = p[1];
       }
       if (deals.some((d) => sama(d.klien, nama) && isAktifDeal(d))) continue;
       const [lay, lo, hi] = pilih(r, LAYANAN),
@@ -1136,7 +1133,7 @@
         klien.push({
           id: nextId(klien),
           nama,
-          industri: AWAL[awal] || "",
+          industri,
           kontak,
           telp:
             "08" +

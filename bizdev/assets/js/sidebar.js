@@ -20,17 +20,14 @@ const NAV = [
   ["dashboard", "Dashboard", "bizdev/dashboard.html", "grid"],
   ["pipeline", "Pipeline klien", "bizdev/pipeline.html", "pipeline"],
   ["klien", "Daftar klien", "bizdev/klien.html", "klien"],
+  ["tracking", "Tracking proyek", "bizdev/tracking.html", "track"],
   ["meeting", "Jadwal meeting", "bizdev/meeting.html", "meeting"],
   ["anggaran", "Anggaran", "bizdev/anggaran.html", "budget"],
-  // Nilai 'true' agar diberikan class "pisah"
   ["news", "News&Update", "bizdev/updates.html", "news", true],
-  // Nilai 'true' agar diberikan class "pisah"
   ["hris", "Portal HRIS", "hris/dashboard.html", "hris", true],
   ["finance", "Portal Finance", "finance/dashboard.html", "finance"],
   ["creative", "Portal Creative", "creative/dashboard.html", "creative"],
-  // Nilai 'true' agar diberikan class "pisah"
   ["portal", "Portal Pegawai", "../portal.html", "portal", true],
-  // ["logout", "Logout", "#", "logout", true],
 ];
 
 const ICON = {
@@ -38,6 +35,8 @@ const ICON = {
   grid: `<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>`,
   pipeline: `<path d="M3 4h18l-7 8v6l-4 2v-8z"/>`,
   klien: `<path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.9"/>`,
+  track:
+    '<path d="M12 21s-6-5.3-6-10a6 6 0 0112 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.5"/>',
   meeting: `<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>`,
   budget:
     '<path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',

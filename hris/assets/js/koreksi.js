@@ -238,14 +238,17 @@ function izinTanpaPengajuan() {
 }
 
 // cocokkan 1 pengajuan dengan baris izin di absensi (hanya hari kerja dalam rentang)
+// cocokkan 1 pengajuan dengan baris izin di absensi (hanya hari kerja yang sudah lewat/hari ini).
+// Hanya pengajuan Disetujui yang dicek; yang masih Menunggu / Ditolak belum punya konsekuensi di absensi.
 function cekPengajuan(c) {
+  if (c.status !== "Disetujui") return { skip: true };
   const e = empById(c.id),
     cache = {};
   let izin = 0,
     kerja = 0;
   for (
     let d = parseTgl(c.mulai);
-    d <= parseTgl(c.selesai);
+    d <= parseTgl(c.selesai) && d <= TODAY;
     d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)
   ) {
     if (d.getDay() === 0 || d.getDay() === 6) continue;
@@ -255,7 +258,18 @@ function cekPengajuan(c) {
     const r = cache[key].find((x) => x.d === d.getDate());
     if (r && r.st === "izin") izin++;
   }
-  return { izin, kerja, ok: izin === kerja && kerja === c.hari };
+  return { izin, kerja, ok: izin === kerja };
+}
+
+// siapa yang memutuskan / menunggu siapa
+function infoPutus(c) {
+  if (c.status === "Menunggu") {
+    const a = empById(c.atasan) ||
+      atasanDari(empById(c.id)) || { nama: "atasan" };
+    return "menunggu " + a.nama;
+  }
+  const o = empById(c.oleh);
+  return o ? "oleh " + o.nama : "";
 }
 
 function renderCuti() {
@@ -266,8 +280,14 @@ function renderCuti() {
   $("#cutiList").innerHTML = rows.length
     ? `<table><thead><tr><th>No</th><th>Pegawai</th><th>Jenis</th><th>Tanggal</th><th class="n">Hari</th><th>Status</th><th>Cek absensi</th></tr></thead><tbody>${rows
         .map(({ e, c }) => {
-          const k = cekPengajuan(c);
-          return `<tr><td>${esc(c.no)}</td><td><b>${esc(e.nama)}</b><br><small class="meta">${esc(c.alasan)}</small></td><td>${esc(c.jenis)}</td><td>${fmtRentang(parseTgl(c.mulai), parseTgl(c.selesai))}</td><td class="n">${c.hari}</td><td>${tagK(c.status)}</td><td><span class="tag ${k.ok ? "t-ok" : "t-bad"}">${k.ok ? "Sesuai" : "Tidak sesuai"}</span> <small class="meta">${k.izin}/${k.kerja} hari izin</small></td></tr>`;
+          const k = cekPengajuan(c),
+            cek = k.skip
+              ? `<span class="meta">—</span>`
+              : k.kerja === 0
+                ? `<span class="tag t-acc">Belum berlangsung</span>`
+                : `<span class="tag ${k.ok ? "t-ok" : "t-bad"}">${k.ok ? "Sesuai" : "Tidak sesuai"}</span> <small class="meta">${k.izin}/${k.kerja} hari izin</small>`,
+            info = infoPutus(c);
+          return `<tr><td>${esc(c.no)}</td><td><b>${esc(e.nama)}</b><br><small class="meta">${esc(c.alasan)}</small></td><td>${esc(c.jenis)}</td><td>${fmtRentang(parseTgl(c.mulai), parseTgl(c.selesai))}</td><td class="n">${c.hari}</td><td>${tagK(c.status)}${info ? `<br><small class="meta">${esc(info)}</small>` : ""}</td><td>${cek}</td></tr>`;
         })
         .join("")}</tbody></table>`
     : `<div class="meta" style="padding:14px">Tidak ada pengajuan cuti / izin di ${BLN[kM]} ${kY}.</div>`;

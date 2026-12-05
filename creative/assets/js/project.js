@@ -1,4 +1,5 @@
 // Halaman Proyek: papan (board) per tahap produksi. Geser tahap dengan ◀ ▶, tambah proyek lewat form.
+// Proyek dari deal BD membawa KODE PROYEK. Tahap "Selesai" ikut menyelesaikan deal di BD (bdSelaraskanSelesai di app.js).
 const f = $("#fProyek");
 f.pic.innerHTML = TIM.map(
   (e) => `<option value="${e.id}">${esc(e.nama)} · ${esc(e.jabatan)}</option>`,
@@ -13,9 +14,14 @@ $("#btnBaru").onclick = () => {
 function kartu(p) {
   const o = orang(p.pic),
     i = TAHAP.findIndex((t) => t[0] === p.tahap);
+  const kode = p.kode
+    ? `<div class="meta" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700">${esc(p.kode)}</div>`
+    : `<div class="meta">Proyek internal (tanpa deal BD)</div>`;
   return `<div class="kartu"><b>${esc(p.judul)}</b>
+    ${kode}
     <div class="meta">${esc(p.klien)} · ${esc(p.jenis)}</div>
     <div class="meta">PIC: ${o ? esc(o.nama) : "–"}${p.tahap === "selesai" ? "" : " · " + tgl(p.deadline)}</div>
+    ${p.dealBatal ? `<div style="margin-top:4px"><span class="tag t-bad">Deal BD dibatalkan</span></div>` : ""}
     <details><summary>Brief</summary><p class="meta" style="margin:4px 0 0">${esc(p.brief) || "–"}</p></details>
     <div class="bawah">${labelDeadline(p)}<span class="act">
       <button class="mini" data-act="mundur" data-id="${p.id}" aria-label="Mundur satu tahap"${i === 0 ? " disabled" : ""}>◀</button>
@@ -42,10 +48,17 @@ $("#board").onclick = (ev) => {
   const i = TAHAP.findIndex((t) => t[0] === p.tahap);
   if (b.dataset.act === "maju") p.tahap = TAHAP[i + 1][0];
   else if (b.dataset.act === "mundur") p.tahap = TAHAP[i - 1][0];
-  else if (confirm('Hapus proyek "' + p.judul + '"?'))
+  else if (confirm('Hapus proyek "' + p.judul + '"?')) {
+    // catat supaya proyek dari deal BD tidak dibuat ulang oleh sinkronDariBD()
+    if (p.dealId != null) {
+      const x = kstore.get("proyek_dihapus", []);
+      if (!x.includes(p.dealId)) x.push(p.dealId);
+      kstore.set("proyek_dihapus", x);
+    }
     all = all.filter((x) => x !== p);
-  else return;
+  } else return;
   kstore.set("proyek", all);
+  if (b.dataset.act !== "hapus") bdSelaraskanSelesai(p); // selesai / dibuka lagi -> deal BD ikut
   render();
 };
 

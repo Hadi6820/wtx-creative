@@ -199,9 +199,8 @@ function render() {
     }).join("") || `<p class="meta">Belum ada anggota tim BD.</p>`;
 
   // ---- Cuti & izin tim BD yang belum lewat (dari halaman Cuti & Izin di HRIS) ----
-  const idBd = TIM_BD.map((e) => e.id);
-  const cutiBd = cutiTersimpan()
-    .filter((c) => idBd.includes(c.id) && selisih(c.selesai) >= 0)
+  const cutiBd = TIM_BD.flatMap((e) => cutiPegawai(e.id, th))
+    .filter((c) => selisih(c.selesai) >= 0)
     .sort((a, b) => a.mulai.localeCompare(b.mulai))
     .slice(0, 5);
   $("#cutiBd").innerHTML =

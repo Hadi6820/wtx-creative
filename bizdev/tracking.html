@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Tracking proyek · WTX Business Development</title>
+    <link rel="icon" type="image/x-icon" href="../assets/img/wtx_logo2.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/css/bizdev.css" />
+  </head>
+  <body class="bd" data-page="tracking" data-nav="tracking" data-base="../">
+    <div class="app">
+      <aside class="side" id="side"></aside>
+      <div class="main" id="main">
+        <div class="wrap">
+          <header>
+            <div class="top">
+              <button class="menu" id="menuBtn" aria-label="Buka menu"></button>
+              <div>
+                <h1>Tracking proyek</h1>
+                <p class="sub" id="sub">
+                  Lacak proyek klien dengan kode, dari deal sampai lunas
+                </p>
+              </div>
+            </div>
+          </header>
+          <main>
+            <div class="info" id="info" role="status" hidden></div>
+            <form class="bar" id="fCari" autocomplete="off">
+              <input
+                class="in grow"
+                id="cari"
+                list="dlKode"
+                type="search"
+                placeholder="Masukkan kode proyek, mis. WTX-2612-0010-K, atau nama klien"
+                aria-label="Kode proyek"
+              />
+              <datalist id="dlKode"></datalist>
+              <button class="btn p" type="submit">Lacak</button>
+            </form>
+
+            <div id="hasil"></div>
+
+            <section class="panel">
+              <h3>Semua proyek klien</h3>
+              <div class="meta" id="daftarN" style="margin: -8px 0 8px"></div>
+              <div id="daftar"></div>
+            </section>
+          </main>
+        </div>
+      </div>
+    </div>
+
+    <script src="../assets/js/auth.js"></script>
+    <script>
+      requireAuth(["BizDev", "IT"]);
+    </script>
+    <script src="../hris/assets/js/payroll.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+    <script src="../hris/assets/js/hris.js"></script>
+    <script src="assets/js/bd-data.js"></script>
+    <script src="assets/js/bd-kode.js"></script>
+    <script src="../finance/assets/js/keuangan-data.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script src="assets/js/tracking.js"></script>
+  </body>
+</html>

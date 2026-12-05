@@ -29,15 +29,8 @@
         x.mulai < m.selesai &&
         m.mulai < x.selesai,
     );
-  // Cuti/izin PIC yang tidak ditolak dan mencakup tanggal meeting
-  const cutiPic = (m) =>
-    cutiTersimpan().filter(
-      (c) =>
-        c.id === m.pic &&
-        c.status !== "Ditolak" &&
-        c.mulai <= m.tgl &&
-        m.tgl <= c.selesai,
-    );
+  // Cuti/izin PIC yang tidak ditolak pada tanggal meeting (pengajuan portal + turunan absensi, sama dengan HRIS)
+  const cutiPic = (m) => cutiPadaTanggal(m.pic, m.tgl);
 
   function labelWaktu(m) {
     const n = selisih(m.tgl);

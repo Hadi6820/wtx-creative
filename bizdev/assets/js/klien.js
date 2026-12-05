@@ -165,7 +165,7 @@
           ? pt.items
               .map(
                 (i) =>
-                  `<div class="row"><span class="i"><b>${esc(i.no)} · ${rp(i.jumlah)}</b><small>Diterima ${rp(i.dibayar)} · jatuh tempo ${bdTglPanjang(i.tempo)}</small></span><span class="tag ${i.sisa === 0 ? "t-ok" : i.telat ? "t-bad" : "t-acc"}">${i.sisa === 0 ? "Lunas" : i.telat ? "Telat " + i.hariTelat + " hari" : "Sisa " + rp(i.sisa)}</span></div>`,
+                  `<div class="row"><span class="i"><b>${esc(i.no)} · ${rp(i.jumlah)}</b><small>Diterima ${rp(i.dibayar)} · jatuh tempo ${bdTglPanjang(i.tempo)}${i.lepas ? " · di luar pipeline" : ""}</small></span><span class="tag ${i.sisa === 0 ? "t-ok" : i.telat ? "t-bad" : "t-acc"}">${i.sisa === 0 ? "Lunas" : i.telat ? "Telat " + i.hariTelat + " hari" : "Sisa " + rp(i.sisa)}</span></div>`,
               )
               .join("")
           : `<p class="meta">${pt.ada ? "Belum ada tagihan untuk klien ini." : "Belum ada data Finance (muncul setelah halaman Utang & Piutang dibuka)."}</p>`

@@ -289,59 +289,32 @@
   }
 
   // Pengajuan anggaran dan klaim reimbursement yang menunggu persetujuan (semua periode)
-  function renderAntrean(ang, rb) {
+  // Pengajuan yang masih menunggu kepala divisi. Hanya informasi untuk Finance (Finance tidak menyetujui).
+  function renderAntrean(ang) {
     const a = (ang && Array.isArray(ang.items) ? ang.items : [])
       .filter((i) => i.status === "diajukan")
-      .map((it) => ({
-        href: "anggaran.html",
-        judul: it.judul,
-        info:
-          it.divisi +
-          " · " +
-          it.kategori +
-          " · " +
-          perLabel(it.periode) +
-          " · oleh " +
-          namaEmp(it.oleh),
-        jumlah: it.jumlah,
-        jenis: "Anggaran",
-        urut: it.periode + "-01",
-      }));
-    const c = (rb && Array.isArray(rb.items) ? rb.items : [])
-      .filter((i) => i.status === "diajukan")
-      .map((it) => ({
-        href: "reimbursement.html",
-        judul: it.ket,
-        info:
-          "Reimbursement · " +
-          it.kategori +
-          " · " +
-          fmtD(parseTgl(it.tgl)) +
-          " · oleh " +
-          namaEmp(it.oleh),
-        jumlah: it.jumlah,
-        jenis: "Reimbursement",
-        urut: it.tgl,
-      }));
-    const tunggu = [...a, ...c].sort((x, y) => y.urut.localeCompare(x.urut));
-    const total = tunggu.reduce((s, i) => s + i.jumlah, 0);
+      .sort((x, y) => y.periode.localeCompare(x.periode));
+    const total = a.reduce((s, i) => s + i.jumlah, 0);
     $("#antreN").textContent =
-      a.length + " anggaran · " + c.length + " reimbursement · " + rp(total);
+      a.length +
+      " pengajuan · " +
+      rp(total) +
+      " · disetujui kepala divisi, bukan Finance";
     $("#antre").innerHTML =
-      tunggu
+      a
         .slice(0, MAKS_ANTRE)
         .map(
-          (it) => `<a class="fx-row" href="${it.href}">
-            <span class="i"><b>${esc(it.judul)}</b><small>${esc(it.info)}</small></span>
+          (it) => `<div class="fx-row" style="cursor:default">
+            <span class="i"><b>${esc(it.judul)}</b><small>${esc(it.divisi + " · " + it.kategori + " · " + perLabel(it.periode) + " · oleh " + namaEmp(it.oleh))}</small></span>
             <span class="fx-amt"><b>${rp(it.jumlah)}</b></span>
-            <span class="tag t-warn">${it.jenis}</span>
-          </a>`,
+            <span class="tag t-warn">Menunggu kepala divisi</span>
+          </div>`,
         )
         .join("") +
-        (tunggu.length > MAKS_ANTRE
-          ? `<p class="meta">+ ${tunggu.length - MAKS_ANTRE} lainnya di halaman Anggaran / Reimbursement.</p>`
+        (a.length > MAKS_ANTRE
+          ? `<p class="meta">+ ${a.length - MAKS_ANTRE} lainnya. Lihat selengkapnya di halaman Anggaran.</p>`
           : "") ||
-      `<p class="meta">Tidak ada pengajuan yang menunggu persetujuan.</p>`;
+      `<p class="meta">Tidak ada pengajuan yang menunggu kepala divisi.</p>`;
   }
 
   // Serapan anggaran yang disetujui per divisi pada periode terpilih

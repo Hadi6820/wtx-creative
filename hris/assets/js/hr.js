@@ -201,16 +201,17 @@ function renderChart() {
   ).join("");
 }
 
+const KLS_RES = { Disetujui: "t-ok", Menunggu: "t-warn", Ditolak: "t-bad" };
 function renderLeave() {
   const LEAVE = daftarCuti();
   $("#leave").innerHTML = LEAVE.map(
     (r) => `<div class="row"><span class="av">${inisial(r.e.nama)}</span>
     <span class="i"><b>${r.e.nama}</b><small>${r.j} · ${r.t}</small></span>
-    <span class="tag ${r.res === "Disetujui" ? "t-ok" : "t-bad"}">${r.res}</span></div>`,
+    <span class="tag ${KLS_RES[r.res] || "t-mut"}">${r.res}</span></div>`,
   ).join("");
   const c = (k) => LEAVE.filter((r) => r.res === k).length;
   $("#leaveN").textContent =
-    `${c("Disetujui")} disetujui · ${c("Ditolak")} ditolak`;
+    `${c("Disetujui")} disetujui · ${c("Menunggu")} menunggu atasan · ${c("Ditolak")} ditolak`;
 }
 
 function renderAll() {

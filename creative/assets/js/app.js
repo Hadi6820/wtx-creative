@@ -63,8 +63,11 @@ function labelDeadline(p) {
 }
 
 // Data awal (dummy) dibuat sekali saja; setelah itu semua perubahan tersimpan di browser.
+// Versi 2: proyek seed disamakan dengan deal "Menang" di seed Business Development (klien & layanan sama),
+// supaya otomatis tertaut ke deal + kode proyek. Menaikkan angka versi = seed dibuat ulang.
+const VERSI_SEED_CREATIVE = 3;
 (function seed() {
-  if (kstore.get("seed")) return;
+  if (kstore.get("seed") === VERSI_SEED_CREATIVE) return;
   const id = (jab) => (TIM.find((e) => e.jabatan === jab) || TIM[0]).id;
   const P = (n, judul, klien, jenis, tahap, hari, pic, brief) => ({
     id: n,
@@ -79,130 +82,95 @@ function labelDeadline(p) {
   kstore.set("proyek", [
     P(
       1,
-      "Company Profile PT Maju Jaya",
-      "PT Maju Jaya",
+      "Video company profile",
+      "Mandala Kinetik",
       "Video",
       "editing",
       6,
-      "Editor",
-      "Video profil 3 menit: sejarah, produk, dan testimoni pelanggan.",
+      "Production Manager",
+      "Video profil perusahaan: sejarah, produk, dan testimoni. Rough cut minggu depan.",
     ),
     P(
       2,
-      "Katalog Produk Musim Panas",
-      "Toko Segar",
-      "Foto",
+      "Paket konten 1 bulan",
+      "Tandem Coffee Lab",
+      "Konten sosmed",
       "shooting",
-      3,
-      "Photographer",
-      "40 foto produk, background putih + 10 foto lifestyle.",
+      8,
+      "Videographer",
+      "Paket konten feed & reels untuk 1 bulan.",
     ),
     P(
       3,
-      "Iklan Ramadan 30 Detik",
-      "Kopi Senja",
-      "Campaign",
-      "pra",
-      14,
-      "Production Manager",
-      "TVC 30 detik, 1 hari shooting, 2 versi (16:9 dan 9:16).",
+      "Dokumentasi event",
+      "Dinas Pariwisata Sumut",
+      "Video",
+      "selesai",
+      -10,
+      "Videographer",
+      "Dokumentasi foto & video event, highlight 2 menit.",
     ),
     P(
       4,
-      "Redesign Logo Kopi Senja",
-      "Kopi Senja",
-      "Desain",
-      "brief",
-      21,
-      "Creative Director",
-      "Logo baru + panduan warna dan tipografi.",
-    ),
-    P(
-      5,
-      "Dokumentasi Event Peluncuran",
-      "Bank Nusa",
-      "Video",
-      "review",
-      2,
-      "Videographer",
-      "Highlight 2 menit + 5 klip pendek untuk media sosial.",
-    ),
-    P(
-      6,
-      "Konten Reels Bulanan",
-      "Gaya Studio",
-      "Konten sosmed",
-      "editing",
-      9,
-      "Editor",
-      "8 reels bulan ini, durasi 15–30 detik.",
-    ),
-    P(
-      7,
-      "Foto Produk Toko Batik",
-      "Batik Lestari",
+      "Foto menu & produk",
+      "Meja Sembilan",
       "Foto",
       "selesai",
-      -2,
+      -20,
       "Photographer",
-      "Foto 25 motif batik untuk katalog online.",
-    ),
-    P(
-      8,
-      "Teaser Album Musik",
-      "Nada Records",
-      "Video",
-      "pra",
-      11,
-      "Videographer",
-      "Teaser 45 detik, gaya sinematik.",
+      "Foto menu dan produk untuk katalog.",
     ),
   ]);
   kstore.set("shoot", [
     {
       id: 1,
-      judul: "Katalog produk – hari 1",
+      judul: "Shooting company profile – hari 1",
       tgl: plus(1),
       mulai: "09:00",
       selesai: "13:00",
-      lokasi: "Studio WTX",
-      crew: [id("Photographer"), id("Production Manager")],
+      lokasi: "Kantor Mandala Kinetik",
+      crew: [id("Videographer"), id("Production Manager")],
     },
     {
       id: 2,
-      judul: "Dokumentasi event peluncuran",
+      judul: "Konten bulanan Tandem Coffee Lab",
       tgl: plus(4),
       mulai: "13:00",
-      selesai: "18:00",
-      lokasi: "Ballroom hotel (lokasi klien)",
-      crew: [id("Videographer"), id("Photographer"), id("Production Manager")],
+      selesai: "17:00",
+      lokasi: "Studio WTX",
+      crew: [id("Videographer"), id("Photographer")],
     },
     {
       id: 3,
-      judul: "Teaser album – pengambilan gambar",
+      judul: "Shooting company profile – hari 2",
       tgl: plus(8),
       mulai: "10:00",
       selesai: "16:00",
-      lokasi: "Gedung tua kota",
-      crew: [id("Videographer"), id("Editor")],
+      lokasi: "Area produksi Mandala Kinetik",
+      crew: [id("Videographer"), id("Production Manager")],
     },
     {
       id: 4,
-      judul: "Foto produk toko batik",
-      tgl: plus(-3),
+      judul: "Foto menu Meja Sembilan",
+      tgl: plus(-22),
       mulai: "09:00",
       selesai: "12:00",
-      lokasi: "Studio WTX",
+      lokasi: "Meja Sembilan",
       crew: [id("Photographer")],
     },
   ]);
-  kstore.set("seed", 1);
+  kstore.set("proyek_dihapus", []);
+  kstore.set("seed", VERSI_SEED_CREATIVE);
 })();
 
-// ---- Sinkron dari pipeline Business Development ----
-// Deal BD yang berstatus "menang" otomatis jadi proyek di Creative (mulai di tahap Brief),
-// ditautkan lewat field dealId. Membaca localStorage "bd_pipeline" langsung (tanpa memuat bd-data.js),
-// sama seperti BD membaca "creative_proyek". Aman dijalankan berulang (idempoten).
+// ---- Sinkron dengan pipeline Business Development ----
+// Membaca localStorage "bd_pipeline" langsung (tanpa memuat bd-data.js). Aturan:
+//  1. Proyek dibuat HANYA untuk deal "menang" yang DP-nya sudah terpenuhi (deal.proyek bukan "menunggu_dp").
+//  2. Tiap proyek membawa KODE PROYEK dari deal (kode dibuat bizdev/assets/js/bd-kode.js; jika belum ada dihitung dengan rumus yang sama).
+//  3. Proyek yang dihapus manual di Creative tidak dibuat ulang (daftar "proyek_dihapus").
+//  4. Deal selesai di BD -> proyek selesai; deal dibuka lagi (berjalan) -> proyek kembali ke Review.
+//     Sebaliknya, selesai/dibuka di Creative ditulis ke deal lewat bdSelaraskanSelesai().
+//  5. Deal yang keluar dari "menang" / dihapus -> proyek diberi tanda dealBatal (tidak dihapus karena mungkin sudah ada pekerjaan).
 const bdDeals = () => {
   try {
     return JSON.parse(localStorage.getItem("bd_pipeline")) || [];
@@ -222,6 +190,21 @@ const tambahHari = (s, n) => {
   x.setDate(x.getDate() + n);
   return tglKey(x);
 };
+// Rumus kode sama persis dengan kodeDari() di bizdev/assets/js/bd-kode.js
+function kodeDari(d) {
+  const CEK = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const t = d.tutup || tglKey(TODAY);
+  const yymm = t.slice(2, 4) + t.slice(5, 7);
+  const no = String(d.id).padStart(4, "0");
+  const huruf =
+    CEK[
+      [...(yymm + no)].reduce(
+        (a, c) => (a * 31 + c.charCodeAt(0)) % CEK.length,
+        7,
+      )
+    ];
+  return "WTX-" + yymm + "-" + no + "-" + huruf;
+}
 function jenisDariLayanan(s) {
   s = String(s || "").toLowerCase();
   if (/foto/.test(s)) return "Foto";
@@ -230,19 +213,60 @@ function jenisDariLayanan(s) {
   if (/reels|media sosial|konten/.test(s)) return "Konten sosmed";
   return "Video";
 }
+
+// Creative -> BD: tahap "selesai" di Creative menyelesaikan deal (mengisi tglSelesai -> tenggat pelunasan di Finance mulai dihitung).
+function bdSelaraskanSelesai(p) {
+  if (!p || p.dealId == null) return;
+  const deals = bdDeals(),
+    d = deals.find((x) => x.id === p.dealId);
+  if (!d || d.tahap !== "menang" || d.proyek === "menunggu_dp") return;
+  let ubah = false;
+  if (p.tahap === "selesai" && d.proyek !== "selesai") {
+    d.proyek = "selesai";
+    d.tglSelesai = tglKey(TODAY);
+    d.tempoHari = d.tempoHari || 30;
+    ubah = true;
+  } else if (p.tahap !== "selesai" && d.proyek === "selesai") {
+    d.proyek = "berjalan";
+    delete d.tglSelesai;
+    ubah = true;
+  }
+  if (ubah) {
+    try {
+      localStorage.setItem("bd_pipeline", JSON.stringify(deals));
+    } catch (e) {}
+  }
+}
+
 function sinkronDariBD() {
-  const menang = bdDeals().filter((d) => d.tahap === "menang");
-  if (!menang.length) return 0;
-  const list = proyek();
-  const pic = (
-    TIM.find((e) => e.jabatan === "Production Manager") ||
-    TIM[0] ||
-    {}
-  ).id;
+  const semua = bdDeals(),
+    menang = semua.filter((d) => d.tahap === "menang"),
+    list = proyek(),
+    dihapus = kstore.get("proyek_dihapus", []),
+    pic = (TIM.find((e) => e.jabatan === "Production Manager") || TIM[0] || {})
+      .id;
   let ubah = 0;
+
+  // 5) deal sudah tidak "menang" / hilang
+  if (semua.length) {
+    const idMenang = new Set(menang.map((d) => d.id));
+    list.forEach((p) => {
+      if (p.dealId == null) return;
+      const batal = !idMenang.has(p.dealId);
+      if (batal !== !!p.dealBatal) {
+        if (batal) p.dealBatal = true;
+        else delete p.dealBatal;
+        ubah++;
+      }
+    });
+  }
+
   menang.forEach((d) => {
     let p = list.find((x) => x.dealId === d.id);
+    const kode = d.kode || kodeDari(d);
     if (!p) {
+      if (dihapus.includes(d.id)) return; // 3) sengaja dihapus
+      if (d.proyek === "menunggu_dp") return; // 1) DP belum masuk
       // proyek lama (belum tertaut) milik klien yang sama: tautkan, jangan dobel
       const lepas = list.filter(
         (x) => x.dealId == null && bdSama(x.klien, d.klien),
@@ -266,6 +290,7 @@ function sinkronDariBD() {
         pic,
         brief: d.catatan || "",
         dealId: d.id,
+        kode,
       });
       ubah++;
     } else {
@@ -273,8 +298,16 @@ function sinkronDariBD() {
         p.klien = d.klien; // klien diganti namanya di BD
         ubah++;
       }
+      if (p.kode !== kode) {
+        p.kode = kode;
+        ubah++;
+      }
+      // 4) status selesai mengikuti deal
       if (d.proyek === "selesai" && p.tahap !== "selesai") {
         p.tahap = "selesai";
+        ubah++;
+      } else if (d.proyek === "berjalan" && p.tahap === "selesai") {
+        p.tahap = "review";
         ubah++;
       }
     }

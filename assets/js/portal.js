@@ -94,6 +94,11 @@ const VIEWS = {
     sub: "Jadwal kerja masing-masing pegawai",
     ikon: "cal",
   },
+  persetujuan: {
+    judul: "Persetujuan Cuti",
+    sub: "Setujui atau tolak cuti & izin bawahan langsungmu",
+    ikon: "leaf",
+  },
   laporan: {
     judul: "Laporan",
     sub: "Laporkan hasil kerja kamu",
@@ -101,6 +106,12 @@ const VIEWS = {
   },
   pengaturan: { judul: "Pengaturan", sub: "Profil pegawai", ikon: "gear" },
 };
+
+// Menu "Persetujuan Cuti" hanya tampil untuk yang punya bawahan langsung (atau CEO)
+const bolehLihat = (k) =>
+  k !== "persetujuan" ||
+  portalMe.jabatan === "CEO" ||
+  bawahanDari(portalMe.id).length > 0;
 
 // Portal tujuan (path relatif ke root, sama seperti NAV di sidebar.js).
 // roles: [] = tampil untuk semua; isi mis. ["HR","Finance"] untuk membatasi.
@@ -154,10 +165,14 @@ function renderSidebar() {
   const menuBtnElement = $("#menuBtn");
   if (!sideElement) return;
 
+  const nTunggu = cutiTersimpan().filter(
+    (c) => c.status === "Menunggu" && bolehPutusCuti(c, portalMe.id),
+  ).length;
   const menuPegawai = Object.entries(VIEWS)
+    .filter(([k]) => bolehLihat(k))
     .map(
-      ([k, v], i) =>
-        `<a href="#${k}" data-nav-view="${k}"${k === "absensi" ? ' class="pisah"' : ""}>${svg(v.ikon)}<span>${esc(v.judul)}</span></a>`,
+      ([k, v]) =>
+        `<a href="#${k}" data-nav-view="${k}"${k === "absensi" ? ' class="pisah"' : ""}>${svg(v.ikon)}<span>${esc(v.judul)}${k === "persetujuan" && nTunggu ? " (" + nTunggu + ")" : ""}</span></a>`,
     )
     .join("");
 
@@ -204,13 +219,15 @@ const RENDER = {
     renderRiwayat();
   },
   cuti: renderCuti,
+  persetujuan: renderPersetujuan,
   jadwal: renderJadwal,
   laporan: renderLap,
   pengaturan: renderPengaturan,
 };
 
 function tampil() {
-  const k = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "beranda";
+  const h = location.hash.slice(1);
+  const k = VIEWS[h] && bolehLihat(h) ? h : "beranda";
   document.querySelectorAll("[data-view]").forEach((el) => {
     el.hidden = el.dataset.view !== k;
   });
@@ -266,7 +283,7 @@ function renderBeranda() {
       .join("") || `<p class="meta">Belum ada portal yang bisa kamu akses.</p>`;
 
   $("#kartuMenu").innerHTML = Object.entries(VIEWS)
-    .filter(([k]) => k !== "beranda")
+    .filter(([k]) => k !== "beranda" && bolehLihat(k))
     .map(([k, v]) => kartu("#" + k, v.ikon, v.judul, v.sub))
     .join("");
 }
@@ -362,6 +379,8 @@ document.addEventListener("click", (ev) => {
 setInterval(tickJam, 1000);
 
 // ====================== CUTI & IZIN ======================
+// Alur: pegawai mengajukan -> "Menunggu" -> atasan langsung memutuskan di menu "Persetujuan Cuti".
+// Yang disetujui otomatis menjadi hari "izin" di absensi (absensiGabung di hris.js), bukan alpa. HR hanya memantau di Koreksi Absensi.
 const fCuti = $("#fCuti");
 function resetFormCuti() {
   fCuti.mulai.min =
@@ -377,10 +396,23 @@ fCuti.mulai.onchange = () => {
     fCuti.selesai.value = fCuti.mulai.value;
 };
 
+const TAG_CUTI = { Disetujui: "t-ok", Menunggu: "t-warn", Ditolak: "t-bad" };
+
 function renderCuti() {
   $("#btnCuti").disabled = MAINTENANCE.cuti;
   $("#maintCuti").hidden = !MAINTENANCE.cuti;
   $("#maintCuti").textContent = PESAN_MAINTENANCE;
+
+  const at = atasanDari(portalMe),
+    info = $("#cutiAtasan");
+  if (info)
+    info.textContent = at
+      ? "Pengajuan diputuskan atasan langsungmu: " +
+        at.nama +
+        " (" +
+        at.jabatan +
+        ")."
+      : "Kamu tidak punya atasan di sistem, jadi pengajuan disetujui otomatis.";
 
   const mine = cutiTersimpan()
     .filter((c) => c.id === portalMe.id)
@@ -388,6 +420,7 @@ function renderCuti() {
   const n = (s) => mine.filter((c) => c.status === s).length;
   $("#cutiStats").innerHTML = [
     ["Sisa cuti tahunan", sisaCuti(portalMe.id) + " / " + KUOTA_CUTI + " hari"],
+    ["Menunggu", n("Menunggu")],
     ["Disetujui", n("Disetujui")],
     ["Ditolak", n("Ditolak")],
   ]
@@ -398,8 +431,9 @@ function renderCuti() {
       .map(
         (
           c,
-        ) => `<div class="item"><div class="top2"><b>${esc(c.jenis)} · ${c.hari} hari</b><span class="tag ${c.status === "Disetujui" ? "t-ok" : "t-bad"}">${esc(c.status)}</span></div>
-      <div class="meta">${fmtRentang(parseTgl(c.mulai), parseTgl(c.selesai))}</div><p>${esc(c.alasan)}</p><div class="meta">${esc(c.catatan)}</div></div>`,
+        ) => `<div class="item"><div class="top2"><b>${esc(c.jenis)} · ${c.hari} hari kerja</b><span class="tag ${TAG_CUTI[c.status] || "t-mut"}">${esc(c.status)}</span></div>
+      <div class="meta">${fmtRentang(parseTgl(c.mulai), parseTgl(c.selesai))}</div><p>${esc(c.alasan)}</p><div class="meta">${esc(c.catatan || "")}</div>
+      ${c.status === "Menunggu" ? `<div class="act" style="margin-top:8px"><button class="btn" type="button" data-cuti-batal="${esc(c.no)}">Batalkan pengajuan</button></div>` : ""}</div>`,
       )
       .join("") || `<p class="meta">Belum ada pengajuan.</p>`;
 }
@@ -410,7 +444,8 @@ fCuti.onsubmit = (ev) => {
   msg.className = "msg err";
   if (MAINTENANCE.cuti) return (msg.textContent = PESAN_MAINTENANCE);
   const mulai = parseTgl(fCuti.mulai.value),
-    selesai = parseTgl(fCuti.selesai.value);
+    selesai = parseTgl(fCuti.selesai.value),
+    jenis = fCuti.jenis.value;
   if (!fCuti.alasan.value.trim())
     return (msg.textContent = "Alasan wajib diisi.");
   if (selesai < mulai)
@@ -418,41 +453,136 @@ fCuti.onsubmit = (ev) => {
       "Tanggal selesai tidak boleh sebelum tanggal mulai.");
   if (mulai < TODAY)
     return (msg.textContent = "Tanggal mulai tidak boleh di masa lalu.");
-  const hari = hariCuti(mulai, selesai),
-    jenis = fCuti.jenis.value;
-  let status, catatan;
-  if (jenis === "Cuti tahunan" && hari > sisaCuti(portalMe.id)) {
-    status = "Ditolak";
-    catatan = "Ditolak: melebihi sisa kuota cuti tahunan.";
-  } else {
-    // hasil tetap untuk data yang sama (bukan acak tiap klik)
-    const h = [
-      ...(portalMe.id + jenis + fCuti.mulai.value + fCuti.selesai.value),
-    ].reduce((a, c) => a + c.charCodeAt(0), 0);
-    status = h % 4 === 0 ? "Ditolak" : "Disetujui";
-    catatan =
-      status === "Ditolak"
-        ? "Ditolak: jadwal bentrok dengan kebutuhan tim."
-        : "Disetujui oleh HR.";
+  if (selesai.getFullYear() !== mulai.getFullYear())
+    return (msg.textContent =
+      "Pengajuan tidak boleh melewati pergantian tahun. Pisahkan per tahun.");
+  const hari = hariKerjaCuti(mulai, selesai);
+  if (!hari)
+    return (msg.textContent = "Rentang tanggal hanya berisi akhir pekan.");
+  const y = mulai.getFullYear();
+  if (
+    cutiPegawai(portalMe.id, y).some(
+      (c) =>
+        c.status !== "Ditolak" &&
+        c.mulai <= fCuti.selesai.value &&
+        fCuti.mulai.value <= c.selesai,
+    )
+  )
+    return (msg.textContent =
+      "Tanggal ini bertabrakan dengan cuti/izin lain yang sudah ada atau masih menunggu.");
+  if (jenis === "Cuti tahunan") {
+    const sisa = sisaCuti(portalMe.id, y) - cutiMenunggu(portalMe.id, y);
+    if (hari > sisa)
+      return (msg.textContent =
+        "Melebihi sisa kuota cuti tahunan (" +
+        Math.max(0, sisa) +
+        " hari, sudah termasuk pengajuan yang menunggu).");
   }
-  const semua = cutiTersimpan();
+  const at = atasanDari(portalMe),
+    semua = cutiTersimpan();
   semua.push({
+    no: "CTP-" + Date.now().toString(36).toUpperCase(),
     id: portalMe.id,
     jenis,
     mulai: fCuti.mulai.value,
     selesai: fCuti.selesai.value,
     hari,
     alasan: fCuti.alasan.value.trim(),
-    status,
-    catatan,
+    status: at ? "Menunggu" : "Disetujui",
+    atasan: at ? at.id : null,
+    catatan: at
+      ? "Menunggu persetujuan " + at.nama + "."
+      : "Disetujui otomatis (tanpa atasan).",
     dibuat: new Date().toISOString(),
+    sumber: "portal",
   });
   store.set("cuti", semua);
   fCuti.alasan.value = "";
   msg.className = "msg";
-  msg.textContent = "Pengajuan " + status + " · " + catatan;
+  msg.textContent = at
+    ? "Pengajuan terkirim, menunggu persetujuan " + at.nama + "."
+    : "Pengajuan disetujui otomatis.";
   renderCuti();
+  segarkanSidebar();
 };
+
+// ---------- Persetujuan cuti (atasan langsung / CEO) ----------
+function segarkanSidebar() {
+  renderSidebar();
+  const k = location.hash.slice(1) || "beranda",
+    a = document.querySelector(`[data-nav-view="${k}"]`);
+  if (a) a.setAttribute("aria-current", "page");
+}
+
+function renderPersetujuan() {
+  const semua = cutiTersimpan(),
+    tunggu = semua
+      .filter((c) => c.status === "Menunggu" && bolehPutusCuti(c, ME))
+      .sort((a, b) => a.mulai.localeCompare(b.mulai));
+  $("#persetujuanList").innerHTML =
+    tunggu
+      .map((c) => {
+        const e = EMP.find((x) => x.id === c.id) || { nama: "?", jabatan: "" },
+          th = parseTgl(c.mulai).getFullYear();
+        return `<div class="item"><div class="top2"><b>${esc(e.nama)} · ${esc(c.jenis)} · ${c.hari} hari kerja</b><span class="tag t-warn">Menunggu</span></div>
+        <div class="meta">${esc(e.jabatan)} · ${fmtRentang(parseTgl(c.mulai), parseTgl(c.selesai))} · sisa cuti ${sisaCuti(c.id, th)}/${KUOTA_CUTI} hari</div>
+        <p>${esc(c.alasan)}</p>
+        <div class="act"><button class="btn p" type="button" data-cuti-ok="${esc(c.no)}">Setujui</button><button class="btn" type="button" data-cuti-no="${esc(c.no)}">Tolak</button></div></div>`;
+      })
+      .join("") ||
+    `<p class="meta">Tidak ada pengajuan yang menunggu persetujuanmu.</p>`;
+
+  const riwayat = semua
+    .filter((c) => c.status !== "Menunggu" && c.oleh === ME && c.diputus)
+    .sort((a, b) => b.diputus.localeCompare(a.diputus))
+    .slice(0, 10);
+  $("#persetujuanRiwayat").innerHTML =
+    riwayat
+      .map((c) => {
+        const e = EMP.find((x) => x.id === c.id) || { nama: "?" };
+        return `<div class="item"><div class="top2"><b>${esc(e.nama)} · ${esc(c.jenis)} · ${c.hari} hari kerja</b><span class="tag ${TAG_CUTI[c.status] || "t-mut"}">${esc(c.status)}</span></div>
+        <div class="meta">${fmtRentang(parseTgl(c.mulai), parseTgl(c.selesai))} · diputuskan ${fmtD(parseTgl(c.diputus))}</div><div class="meta">${esc(c.catatan || "")}</div></div>`;
+      })
+      .join("") || `<p class="meta">Belum ada keputusan.</p>`;
+}
+
+document.addEventListener("click", (ev) => {
+  const ok = ev.target.closest("[data-cuti-ok]"),
+    tolak = ev.target.closest("[data-cuti-no]"),
+    batal = ev.target.closest("[data-cuti-batal]");
+  if (!ok && !tolak && !batal) return;
+  if (batal) {
+    const list = cutiTersimpan(),
+      c = list.find(
+        (x) =>
+          x.no === batal.dataset.cutiBatal &&
+          x.id === portalMe.id &&
+          x.status === "Menunggu",
+      );
+    if (!c || !confirm("Batalkan pengajuan ini?")) return;
+    store.set(
+      "cuti",
+      list.filter((x) => x !== c),
+    );
+    renderCuti();
+    return segarkanSidebar();
+  }
+  let catatan = "";
+  if (tolak) {
+    const a = prompt("Alasan penolakan (opsional):");
+    if (a === null) return;
+    catatan = a.trim();
+  }
+  const gagal = putuskanCuti(
+    ok ? ok.dataset.cutiOk : tolak.dataset.cutiNo,
+    ok ? "Disetujui" : "Ditolak",
+    catatan,
+    ME,
+  );
+  $("#persetujuanMsg").textContent = gagal;
+  renderPersetujuan();
+  segarkanSidebar();
+});
 
 // ====================== JADWAL ======================
 // Tugas ditentukan dari seed (pegawai + tanggal) => TETAP untuk tanggal yang sama, bergeser otomatis tiap hari.
@@ -661,7 +791,7 @@ function renderLap() {
             ? ` <a href="${esc(l.link)}" target="_blank" rel="noopener">Buka hasil kerja ↗</a>`
             : "";
         return `<div class="item"><div class="top2"><b>${esc(l.judul)}</b><span class="tag ${WARNA_LAP[l.status] || "t-mut"}">${esc(l.status)}</span></div>
-        <div class="meta">${hrLap && e ? esc(e.nama) + " · " : ""}${fmtRentang(t, t)}${l.sumber === "creative" ? " · via Creative" : ""}</div><p>${esc(l.uraian)}</p>${link}</div>`;
+                <div class="meta">${hrLap && e ? esc(e.nama) + " · " : ""}${fmtRentang(t, t)}</div><p>${esc(l.uraian)}</p>${link}</div>`;
       })
       .join("") || `<p class="meta">Belum ada laporan.</p>`;
 }

@@ -1,6 +1,7 @@
 // Halaman Pipeline klien: papan kanban per tahap; tambah, ubah, pindah tahap, hapus prospek.
-// Deal yang dipindah ke "Menang" otomatis jadi klien berjalan di HRIS Finance (Anggaran & Utang-Piutang).
-// Memakai: BD (bd-data.js), app.js (labelTutup, bdOpsiPic, bdTutupDialog, bdInfo, bdTglPanjang),
+// Pindah ke "Menang" lewat BD.tandaiMenang: proyek masuk "menunggu_dp" + dibuatkan KODE PROYEK (bd-kode.js).
+// Proyek baru jalan setelah DP minimal 50% tercatat di Finance. "Tandai selesai" lewat BD.tandaiSelesai (mengisi tglSelesai).
+// Memakai: BD (bd-data.js + bd-kode.js), app.js (labelTutup, bdOpsiPic, bdTutupDialog, bdInfo, bdTglPanjang),
 //          payroll.js ($, rp, inisial, TODAY), hris.js (esc, tglKey)
 (() => {
   const P = new URLSearchParams(location.search);
@@ -13,7 +14,7 @@
   const cocok = (d) =>
     (fPic === "semua" || String(d.pic) === fPic) &&
     (!q ||
-      [d.klien, d.kontak, d.layanan, d.catatan].some((x) =>
+      [d.klien, d.kontak, d.layanan, d.catatan, d.kode].some((x) =>
         String(x || "")
           .toLowerCase()
           .includes(q),
@@ -27,7 +28,10 @@
       ? ""
       : d.proyek === "selesai"
         ? `<span class="tag t-mut">Proyek selesai</span>`
-        : `<span class="tag t-acc">Berjalan</span>`;
+        : d.proyek === "menunggu_dp"
+          ? `<span class="tag t-warn">Menunggu DP</span>`
+          : `<span class="tag t-acc">Berjalan</span>`;
+  const MONO = `font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700`;
 
   // ---------- Render ----------
   function renderPicker() {
@@ -72,6 +76,7 @@
     const o = orang(d.pic);
     return `<button class="kcard" type="button" draggable="true" data-open="${d.id}">
       <b>${esc(d.klien)}</b><small>${esc(d.layanan)}</small>
+      ${d.tahap === "menang" && d.kode ? `<small style="${MONO}">${esc(d.kode)}</small>` : ""}
       <span class="kc-f"><strong>${rp(d.nilai)}</strong>${labelTutup(d)}${tagProyek(d)}</span>
       <span class="kc-f"><span class="av sm">${o ? esc(inisial(o.nama)) : "?"}</span><small>${o ? esc(o.nama) : "—"}</small></span>
     </button>`;
@@ -99,33 +104,46 @@
     const arr = pipeline(),
       d = arr.find((x) => x.id === id);
     if (!d || d.tahap === tahap) return;
+
     if (d.tahap === "menang") {
-      const pt = BD.piutang(d.klien);
+      const pt = BD.piutangDeal(d.id);
       if (
         pt.dibayar > 0 &&
         !confirm(
-          `${d.klien} sudah punya pembayaran ${rp(pt.dibayar)} di HRIS Finance. Jika dipindah dari "Menang", tagihannya dilepas dari pipeline (riwayat pembayaran tetap tersimpan). Lanjutkan?`,
+          `${d.klien} sudah punya pembayaran ${rp(pt.dibayar)} di HRIS Finance. Jika dipindah dari "Menang", tagihannya dilepas dari pipeline (riwayat pembayaran tetap tersimpan) dan proyek di Creative ditandai "Deal BD dibatalkan". Lanjutkan?`,
         )
       )
         return;
     }
-    d.tahap = tahap;
+
     if (tahap === "menang") {
-      d.proyek = "berjalan";
-      d.tutup = tglKey(TODAY);
-    } else if (tahap === "kalah") {
-      delete d.proyek;
-      d.tutup = tglKey(TODAY);
-    } else {
-      delete d.proyek;
-      if (selisih(d.tutup) < 0) d.tutup = plus(14);
+      // dari "Kalah" dibuka dulu supaya lolos aturan BD.tandaiMenang
+      if (!isAktifDeal(d)) {
+        d.tahap = "nego";
+        BD.simpanPipeline(arr);
+      }
+      const r = BD.tandaiMenang(id);
+      if (!r.ok) return bdInfo(r.alasan, "warn");
+      BD.sinkronProyek();
+      const x = BD.dealById(id),
+        s = BD.statusBayar(x);
+      bdInfo(
+        `${x.klien} menang · kode proyek ${x.kode || "—"}. ` +
+          (s.dpOk
+            ? "DP sudah terpenuhi, proyek berjalan."
+            : `Proyek menunggu DP minimal ${rp(s.dpMin)} di Finance sebelum masuk ke Creative.`),
+      );
+      return renderAll();
     }
+
+    d.tahap = tahap;
+    delete d.proyek;
+    delete d.tglSelesai;
+    delete d.tglMulai;
+    if (tahap === "kalah") d.tutup = tglKey(TODAY);
+    else if (selisih(d.tutup) < 0) d.tutup = plus(14);
     BD.simpanPipeline(arr);
-    bdInfo(
-      tahap === "menang"
-        ? `${d.klien} menang — sekarang jadi klien berjalan dan muncul di HRIS Finance (Anggaran & Utang-Piutang).`
-        : `${d.klien} dipindah ke ${namaTahap(tahap)}.`,
-    );
+    bdInfo(`${d.klien} dipindah ke ${namaTahap(tahap)}.`);
     renderAll();
   }
 
@@ -138,9 +156,11 @@
         .slice(0, 3);
     let keu = "";
     if (d.tahap === "menang") {
-      const pt = BD.piutang(d.klien);
+      const pt = BD.piutangDeal(d.id),
+        s = BD.statusBayar(d);
       keu = `<div class="sec"><h4>Proyek & keuangan</h4>
-        <div class="kv"><span>Status proyek</span><b>${d.proyek === "selesai" ? "Selesai" : "Berjalan"}</b></div>
+        <div class="kv"><span>Kode proyek</span><b style="${MONO}">${esc(d.kode || "—")}</b></div>
+        <div class="kv"><span>Status proyek</span><b>${esc(s.label)}</b></div>
         ${
           pt.items.length
             ? `<div class="kv"><span>Tagihan (Finance)</span><b>${rp(pt.jumlah)}</b></div>
@@ -148,7 +168,10 @@
                <div class="kv"><span>Sisa tagihan</span><b${pt.telat ? ` style="color:var(--bad)"` : ""}>${rp(pt.sisa)}${pt.telat ? " · terlambat" : ""}</b></div>`
             : `<p class="meta">Belum tercatat di HRIS Finance — tagihan dibuat otomatis saat halaman Utang & Piutang dibuka.</p>`
         }
-        <div class="acts" style="justify-content:flex-start"><button class="btn s" data-act="proyek">${d.proyek === "selesai" ? "Buka kembali proyek" : "Tandai proyek selesai"}</button></div>
+        <div class="acts" style="justify-content:flex-start">
+          ${d.kode ? `<a class="btn s" href="tracking.html?kode=${encodeURIComponent(d.kode)}">Lacak proyek</a>` : ""}
+          <button class="btn s" data-act="proyek"${d.proyek === "menunggu_dp" ? ` disabled title="DP minimal belum masuk"` : ""}>${d.proyek === "selesai" ? "Buka kembali proyek" : "Tandai proyek selesai"}</button>
+        </div>
       </div>`;
     }
     return `<h3>${esc(d.klien)}</h3>
@@ -212,7 +235,7 @@
           `<option value="${k}"${d && k === d.tahap ? " selected" : ""}>${n}</option>`,
       )
       .join("");
-    $("#fTahap").disabled = !!d; // pindah tahap lewat detail agar aturan Finance ikut jalan
+    $("#fTahap").disabled = !!d; // pindah tahap lewat detail agar aturan DP & kode proyek ikut jalan
     $("#fTutup").value = d ? d.tutup : plus(14);
     $("#fPicForm").innerHTML = bdOpsiPic(d ? d.pic : ME);
     $("#fCatatan").value = d ? d.catatan : "";
@@ -275,19 +298,26 @@
       return bukaForm(d);
     }
     if (act === "proyek") {
-      const arr = pipeline(),
-        x = arr.find((y) => y.id === d.id);
-      x.proyek = x.proyek === "selesai" ? "berjalan" : "selesai";
-      BD.simpanPipeline(arr);
-      bdInfo(
-        x.proyek === "selesai"
-          ? `Proyek ${x.klien} ditandai selesai — keluar dari daftar klien berjalan di Finance (tagihan tetap tercatat sampai lunas).`
-          : `Proyek ${x.klien} dibuka kembali.`,
-      );
+      if (d.proyek === "selesai") {
+        // buka kembali: kembali "berjalan", tenggat pelunasan dihitung ulang saat ditandai selesai lagi
+        const arr = pipeline(),
+          x = arr.find((y) => y.id === d.id);
+        x.proyek = "berjalan";
+        delete x.tglSelesai;
+        BD.simpanPipeline(arr);
+        BD.sinkronProyek();
+        bdInfo(`Proyek ${x.klien} dibuka kembali.`);
+      } else {
+        const r = BD.tandaiSelesai(d.id); // menolak jika DP belum 50%
+        if (!r.ok) return bdInfo(r.alasan, "warn");
+        bdInfo(
+          `Proyek ${d.klien} selesai · pelunasan jatuh tempo ${bdTglPanjang(r.tempoPelunasan)}.`,
+        );
+      }
       return renderAll();
     }
     if (act === "hapus") {
-      const pt = d.tahap === "menang" ? BD.piutang(d.klien) : null;
+      const pt = d.tahap === "menang" ? BD.piutangDeal(d.id) : null;
       if (pt && pt.dibayar > 0)
         return alert(
           `Tidak bisa dihapus: ${d.klien} sudah punya pembayaran ${rp(pt.dibayar)} di HRIS Finance.`,
@@ -296,7 +326,7 @@
         !confirm(
           `Hapus prospek “${d.klien}”?` +
             (d.tahap === "menang"
-              ? " Tagihan dan draf anggarannya di Finance juga akan dilepas."
+              ? " Tagihan di Finance dilepas dan proyek Creative terkait ditandai “Deal BD dibatalkan”."
               : ""),
         )
       )
@@ -372,7 +402,7 @@
     renderAll();
   }, 60000);
   window.addEventListener("storage", (ev) => {
-    if (/^bd_/.test(ev.key || "")) {
+    if (/^(bd|hris|creative)_/.test(ev.key || "")) {
       renderPicker();
       renderAll();
     }

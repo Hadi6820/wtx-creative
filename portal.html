@@ -77,6 +77,7 @@
               ></div>
               <section class="panel">
                 <h3>Ajukan cuti / izin</h3>
+                <p class="meta" id="cutiAtasan" style="margin: -6px 0 12px"></p>
                 <form class="form" id="fCuti">
                   <label class="f"
                     >Jenis pengajuan
@@ -195,6 +196,23 @@
                   ></label>
                 </div>
                 <div id="daftarLap"></div>
+              </section>
+            </div>
+
+            <!-- ================= PERSETUJUAN CUTI ================= -->
+            <div data-view="persetujuan" hidden>
+              <section class="panel">
+                <h3>Menunggu persetujuanmu</h3>
+                <div id="persetujuanList"></div>
+                <div
+                  class="msg err"
+                  id="persetujuanMsg"
+                  aria-live="polite"
+                ></div>
+              </section>
+              <section class="panel">
+                <h3>Keputusan terakhir</h3>
+                <div id="persetujuanRiwayat"></div>
               </section>
             </div>
 
