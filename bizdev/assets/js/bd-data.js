@@ -23,7 +23,7 @@
 // =============================================================================
 (function () {
   // ---------- Pengaturan ----------
-  const VERSI_SEED = 3;
+  const VERSI_SEED = 4;
   // true = data demo ikut "bergerak" tiap minggu (lead baru, deal maju, menang/kalah, proyek selesai, meeting baru).
   // Hasilnya deterministik per nomor minggu, dan minggu yang terlewat dikejar otomatis saat halaman dibuka.
   const SEED_MINGGUAN = true;
@@ -976,6 +976,8 @@
       ),
     );
 
+    bstore.set("riwayat", 0);
+    bstore.set("deal_seq", 0);
     bstore.set("seed", VERSI_SEED);
     bstore.set("minggu", mingguKe(tglKey(TODAY)));
   }
@@ -1021,6 +1023,18 @@
     ["Rakata Adventure", "Pariwisata"],
     ["Hanami Ramen House", "Makanan & minuman"],
     ["Orbit Gadget Hub", "Ritel"],
+    ["Aruna Wellness Studio", "Kecantikan"],
+    ["Lentera Edukasi", "Pendidikan"],
+    ["Harum Manis Cake", "Makanan & minuman"],
+    ["Tirta Nusantara Water", "Distribusi"],
+    ["Gelora Sport Center", "Olahraga"],
+    ["Batu Giok Gallery", "Kreatif"],
+    ["Mitra Farma Sehat", "Kesehatan"],
+    ["Cakra Logistik", "Logistik"],
+    ["Sinar Fajar Optik", "Ritel"],
+    ["Mentari Daycare", "Pendidikan"],
+    ["Rasa Kampung Catering", "Makanan & minuman"],
+    ["Atlas Property Group", "Properti"],
   ];
   const LAYANAN = [
     ["Foto produk", 6e6, 15e6],
@@ -1295,9 +1309,88 @@
     return t;
   }
 
+  // ---------- Riwayat proyek (arsip perusahaan) ----------
+  // Deal "Menang" tiap bulan sejak Januari MIN_YEAR sampai hari ini, supaya pendapatan Finance wajar dan Creative punya arsip proyek.
+  // Deterministik per bulan (rng tetap), dibuat SEKALI (penanda "riwayat"), dan tidak pernah dibuang.
+  // Proyek yang tanggal selesainya sudah lewat = "selesai" (pelunasan dibayar oleh Finance sesuai aturan 15–30 hari); sisanya "berjalan".
+  const VERSI_RIWAYAT = 1;
+  const LAYANAN_RIWAYAT = [
+    "Video company profile",
+    "Iklan video (TVC)",
+    "Paket konten media sosial 3 bulan",
+    "Kampanye foto & video produk",
+    "Dokumentasi event tahunan",
+    "Video promosi + fotografi produk",
+  ];
+  const CATATAN_RIWAYAT = [
+    "Pembayaran dua termin.",
+    "Klien puas, ada peluang repeat order.",
+    "Revisi minimal, selesai sesuai jadwal.",
+    "Brief jelas, produksi lancar.",
+  ];
+  function buatRiwayat() {
+    if (bstore.get("riwayat", 0) === VERSI_RIWAYAT) return;
+    const deals = pipeline(),
+      hi = tglKey(TODAY),
+      pic = (TIM_BD[0] || EMP[0]).id;
+    let id = Math.max(
+      bstore.get("deal_seq", 0),
+      deals.reduce((m, x) => Math.max(m, x.id), 0),
+    );
+    const baru = NAMA_BARU.filter(
+      ([n]) => !daftarKlien().some((k) => sama(k.nama, n)),
+    );
+    const dipakai = [
+      ...new Set(deals.filter((d) => d.tahap === "menang").map((d) => d.klien)),
+    ];
+    let bi = 0;
+    for (let y = MIN_YEAR; y <= TODAY.getFullYear(); y++)
+      for (let m = 0; m < 12; m++) {
+        if (y === TODAY.getFullYear() && m > TODAY.getMonth()) break;
+        const r = buatRng(y * 131 + m * 977 + 4242),
+          hariBulan = new Date(y, m + 1, 0).getDate(),
+          kini = y === TODAY.getFullYear() && m === TODAY.getMonth(),
+          akhir = kini ? TODAY.getDate() : hariBulan,
+          n = Math.round((4 + (r() < 0.5 ? 1 : 0)) * (akhir / hariBulan));
+        for (let i = 0; i < n; i++) {
+          let nama;
+          if (bi < Math.min(12, baru.length) && r() < 0.65) {
+            const [nm, industri] = baru[bi++];
+            nama = nm;
+            pastikanKlien(nama, { industri, kontak: pilih(r, KONTAK) });
+          } else nama = pilih(r, dipakai);
+          if (!dipakai.includes(nama)) dipakai.push(nama);
+          const tutup = tglKey(new Date(y, m, 1 + Math.floor(r() * akhir))),
+            tglSelesai = tambah(tutup, 14 + Math.floor(r() * 22)),
+            selesai = tglSelesai <= hi;
+          id++;
+          deals.push({
+            id,
+            klien: nama,
+            kontak:
+              (daftarKlien().find((k) => sama(k.nama, nama)) || {}).kontak ||
+              pilih(r, KONTAK),
+            layanan: pilih(r, LAYANAN_RIWAYAT),
+            nilai: bulatkan(28e6 + r() * 17e6),
+            tahap: "menang",
+            tutup,
+            pic,
+            catatan: pilih(r, CATATAN_RIWAYAT),
+            proyek: selesai ? "selesai" : "berjalan",
+            tempoHari: pilih(r, [15, 21, 30]),
+            ...(selesai ? { tglSelesai } : { tglMulai: tutup }),
+          });
+        }
+      }
+    simpanPipeline(deals);
+    bstore.set("deal_seq", id);
+    bstore.set("riwayat", VERSI_RIWAYAT);
+  }
+
   // ---------- Inisialisasi ----------
   // Data demo versi lama (tanpa klien & proyek berjalan) diganti sekali dengan data baru.
   if (bstore.get("seed") !== VERSI_SEED) seed();
+  buatRiwayat();
   lengkapiKontrakLama();
   majuMinggu();
   sinkronProyek();

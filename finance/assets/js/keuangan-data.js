@@ -15,11 +15,11 @@
   if (typeof store === "undefined" || typeof EMP === "undefined") return;
 
   // ---------- Pengaturan (ubah di sini) ----------
-  const VERSI = 11; // dinaikkan: rekening bank dihapus (hanya Kas), bagan akun disederhanakan
+  const VERSI = 13; // dinaikkan: rekening bank dihapus (hanya Kas), bagan akun disederhanakan
   const SEED_DEMO = true; // false = mulai kosong (tidak ada data acak)
   const MODAL_AWAL = 250000000; // setoran modal awal (Januari), masuk ke Kas
   const SKALA_HARGA = 2.2; // pengali nominal invoice acak (naikkan/turunkan untuk mengatur laba demo)
-  const INVOICE_PER_BULAN = [3, 5]; // jumlah invoice pelanggan per bulan [min, maks]
+  const INVOICE_PER_BULAN = [0, 0]; // 0 = tidak ada invoice acak; tagihan hanya dari deal Menang di pipeline BD + tagihan tetap bulanan
   const MAKS_TELAT_DEMO = 30; // data demo: invoice pelanggan paling lama telat sekian hari (tidak ada tunggakan yang lebih tua dari ini)
   const PLAFON_BIAYA = 0.4; // sama dengan anggaran.js
   const PENYETUJU = ["CEO", "Head of Finance"];
@@ -641,7 +641,10 @@
       0,
     );
     // nominal Creative dibagi rata ke seluruh bulan supaya plafon proyek tidak habis di bulan awal
-    const jatahCreative = Math.max(300000, totalPlafon / (nBulan * 3));
+    const jatahCreative = Math.min(
+      1500000,
+      Math.max(300000, totalPlafon / (nBulan * 3)),
+    );
     // jadwal shooting Creative: bulan dengan shooting di luar Studio WTX = ada biaya sewa lokasi/transport
     const shoots = bacaShoot(),
       awalShoot = shoots.length
