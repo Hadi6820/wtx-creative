@@ -57,10 +57,6 @@ function tsRender() {
     ["Izin", tot.izin],
     ["Alpa", tot.alpa],
     ["Total lembur", totLembur > 0 ? durasi(totLembur) : "0j 00m"],
-    // [
-    //   "Absen via Creative",
-    //   data.reduce((a, { rows }) => a + rows.filter((r) => r.sumber).length, 0),
-    // ],
   ]
     .map(([l, v]) => `<div class="st"><span>${l}</span><b>${v}</b></div>`)
     .join("");
@@ -97,6 +93,120 @@ function tsRender() {
       .join("")}</tbody></table>`;
 }
 
+// ---------- Unduh Excel (sesuai bulan & tahun yang sedang dibuka) ----------
+function unduhTimesheet() {
+  if (typeof EKSPOR === "undefined")
+    return alert("ekspor.js belum dimuat di halaman ini.");
+  const data = EMP.map((e) => ({ e, rows: absensiGabung(e, tsM, tsY) }));
+  const label = BLN[tsM] + " " + tsY;
+  const jam2 = (min) => Math.round((min / 60) * 100) / 100;
+
+  // ---- Sheet 1: rekap bulanan semua pegawai ----
+  const T = { hadir: 0, telat: 0, izin: 0, alpa: 0, menit: 0, lembur: 0 };
+  const rekapBaris = data.map(({ e, rows }) => {
+    const r = rekap(rows, e, tsM, tsY),
+      lm = lemburTotal(rows);
+    T.hadir += r.hadir;
+    T.telat += r.telat;
+    T.izin += r.izin;
+    T.alpa += r.alpa;
+    T.menit += r.menit;
+    T.lembur += lm;
+    return [
+      e.nama,
+      e.jabatan,
+      r.hadir,
+      r.telat,
+      r.izin,
+      r.alpa,
+      jam2(r.menit),
+      jam2(lm),
+    ];
+  });
+  rekapBaris.push({
+    jml: [
+      "TOTAL",
+      "",
+      T.hadir,
+      T.telat,
+      T.izin,
+      T.alpa,
+      jam2(T.menit),
+      jam2(T.lembur),
+    ],
+  });
+
+  // ---- Sheet 2: detail harian sebulan penuh ----
+  const harian = [];
+  data.forEach(({ e, rows }) => rows.forEach((r) => harian.push({ e, r })));
+  harian.sort((a, b) => a.r.d - b.r.d || a.e.id - b.e.id);
+  const statusTeks = (r) =>
+    r.st === "alpa"
+      ? "Alpa"
+      : r.st === "izin"
+        ? "Izin"
+        : r.masuk > TELAT_LEWAT
+          ? "Terlambat"
+          : "Tepat waktu";
+  const detail = harian.map(({ e, r }) => {
+    const hadir = r.st === "hadir",
+      ada = hadir && r.keluar !== undefined;
+    return [
+      tglKey(new Date(tsY, tsM, r.d)),
+      e.nama,
+      e.jabatan,
+      hadir ? hm(r.masuk) : "",
+      ada ? hm(r.keluar) : "",
+      ada
+        ? durasi(Math.max(0, r.keluar - r.masuk - 60))
+        : hadir
+          ? "berjalan"
+          : "",
+      lemburMenit(r) > 0 ? durasi(lemburMenit(r)) : "",
+      statusTeks(r) + (r.sumber ? " (via " + r.sumber + ")" : ""),
+    ];
+  });
+
+  EKSPOR.unduh({
+    dokumen: "Timesheet",
+    periode: label,
+    info: ["Rekap absensi seluruh pegawai"],
+    sheets: [
+      {
+        nama: "Rekap bulanan",
+        judul: "Rekap absensi bulanan",
+        kolom: [
+          { h: "Pegawai", w: 30 },
+          { h: "Jabatan", w: 30 },
+          { h: "Hadir", t: "n", w: 10 },
+          { h: "Terlambat", t: "n", w: 12 },
+          { h: "Izin", t: "n", w: 10 },
+          { h: "Alpa", t: "n", w: 10 },
+          { h: "Jam kerja (jam)", t: "dec", w: 16 },
+          { h: "Lembur (jam)", t: "dec", w: 15 },
+        ],
+        baris: rekapBaris,
+      },
+      {
+        nama: "Detail harian",
+        judul: "Detail absensi harian",
+        kolom: [
+          { h: "Tanggal", t: "tgl", w: 14 },
+          { h: "Pegawai", w: 30 },
+          { h: "Jabatan", w: 30 },
+          { h: "Masuk", w: 10, al: "center" },
+          { h: "Pulang", w: 10, al: "center" },
+          { h: "Jam kerja", w: 12, al: "center" },
+          { h: "Lembur", w: 12, al: "center" },
+          { h: "Status", w: 30 },
+        ],
+        baris: detail,
+        filter: true,
+      },
+    ],
+  });
+}
+
 $("#selM").onchange = (ev) => {
   tsM = +ev.target.value;
   tsTgl = "";
@@ -113,5 +223,6 @@ $("#tsTgl").onchange = (ev) => {
   tsTgl = ev.target.value;
   tsRender();
 };
+$("#tsUnduh").onclick = unduhTimesheet;
 tsPicker();
 tsRender();

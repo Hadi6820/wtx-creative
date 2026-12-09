@@ -34,38 +34,45 @@
   const BDX = window.BD || null;
   const FIN_ID = (EMP.find((e) => /Finance/.test(e.jabatan)) || EMP[0]).id;
 
-  // ---------- Bagan akun (dasar, gaya MYOB) ----------
+  // ---------- Bagan akun ----------
   const A = {
-    kas: ["1-1100", "Kas"],
-    piutang: ["1-1200", "Piutang Usaha"],
-    utang: ["2-1100", "Utang Usaha"],
-    modal: ["3-1100", "Modal Pemilik"],
-    pendapatan: ["4-1100", "Pendapatan Jasa"],
-    pendapatanLain: ["4-2100", "Pendapatan Lain-lain"],
-    produksi: ["5-1100", "Beban Produksi Proyek"],
-    gaji: ["6-1100", "Beban Gaji & Tunjangan"],
-    honor: ["6-1200", "Beban Honor & Insentif"],
-    operasional: ["6-2100", "Beban Operasional"],
-    lainnya: ["6-2900", "Beban Lain-lain"],
+    // Current Assets
+    kas: ["1-1100", "Cash in Bank"],
+    kasKecil: ["1-1150", "Petty Cash"],
+    piutang: ["1-1200", "Account Receivable"],
+    perlengkapan: ["1-1300", "Supplies"],
+    // Fixed Assets
+    peralatan: ["1-2100", "Equipment"],
+    akumPeralatan: ["1-2200", "Equipment Accum Dep"],
+    // Pendukung (wajib agar jurnal seimbang)
+    utang: ["2-1100", "Accounts Payable"],
+    modal: ["3-1100", "Owner's Capital"],
+    pendapatan: ["4-1100", "Service Revenue"],
+    pendapatanLain: ["4-2100", "Other Income"],
+    // Expense
+    gaji: ["6-1100", "Wages & Salaries Expense"],
+    pph21: ["6-1200", "PPh21 Expense"],
+    operasional: ["6-2100", "Operating Expense"],
+    sewa: ["6-2300", "Rent Expense"],
+    lisensi: ["6-2350", "License Expense"],
+    iklan: ["6-2500", "Advertising Expense"],
+    bank: ["6-2700", "Bank Service Charge"],
+    asuransi: ["6-2800", "Insurance Expense"],
+    penyusutan: ["6-3100", "Depreciation Expense"],
   };
-  // Realisasi anggaran -> akun beban menurut kategori anggaran
-  const BEBAN_KATEGORI = {
-    Operasional: A.operasional,
-    Peralatan: ["6-2200", "Beban Peralatan"],
-    "Sewa & Lisensi": ["6-2300", "Beban Sewa & Lisensi"],
-    Perjalanan: ["6-2400", "Beban Perjalanan"],
-    Marketing: ["6-2500", "Beban Pemasaran"],
-    Pelatihan: ["6-2600", "Beban Pelatihan"],
-    Penggajian: A.honor,
-    Lainnya: A.lainnya,
-  };
-  const SEMUA_AKUN = (() => {
-    const m = new Map();
-    [...Object.values(A), ...Object.values(BEBAN_KATEGORI)].forEach((a) =>
-      m.set(a[0], a),
-    );
-    return [...m.values()].sort((x, y) => x[0].localeCompare(y[0]));
-  })();
+  const MASA_PAKAI_BULAN = 60; // penyusutan peralatan garis lurus 5 tahun
+
+  // Pemakaian anggaran -> akun sesuai judul/kategori
+  function akunBeban(judul, kategori) {
+    if (/asuransi|medical/i.test(judul)) return A.asuransi;
+    if (kategori === "Sewa & Lisensi")
+      return /sewa/i.test(judul) ? A.sewa : A.lisensi;
+    if (kategori === "Marketing") return A.iklan;
+    if (kategori === "Penggajian") return A.gaji;
+    if (kategori === "Peralatan") return A.perlengkapan; // aset (Supplies)
+    return A.operasional;
+  }
+  const SEMUA_AKUN = Object.values(A).sort((x, y) => x[0].localeCompare(y[0]));
   const jenisAkun = (kode) =>
     ({
       1: "aset",
@@ -75,7 +82,8 @@
       5: "beban",
       6: "beban",
     })[kode[0]];
-  const sisiNormal = (kode) => (/^[156]/.test(kode) ? "d" : "k");
+  const sisiNormal = (kode) =>
+    kode === A.akumPeralatan[0] ? "k" : /^[156]/.test(kode) ? "d" : "k";
 
   // ---------- Helper ----------
   const uid = () =>
@@ -854,12 +862,13 @@
     if (snap.d[k]) return snap.d[k];
     if (memoGaji.hari !== hariIni()) memoGaji = { hari: hariIni(), d: {} };
     if (!memoGaji.d[k]) {
-      const g = { bruto: 0, beban: 0, bersih: 0 };
+      const g = { bruto: 0, beban: 0, bersih: 0, pph: 0 };
       EMP.forEach((e) => {
         const h = hitungSlip(e, m, y);
         g.bruto += h.bruto;
-        g.beban += h.bruto - h.potTelat - h.potAlpa; // = gaji bersih + PPh 21 + BPJS yang dipotong dan langsung disetor
+        g.beban += h.bruto - h.potTelat - h.potAlpa;
         g.bersih += h.bersih;
+        g.pph += h.pph21;
       });
       memoGaji.d[k] = g;
     }
@@ -903,8 +912,6 @@
           ),
         );
       } else if (it.tipe === "utang") {
-        const beban =
-          it.proyekId || it.proyekKlien ? A.produksi : A.operasional;
         out.push(
           entri(
             it.tgl,
@@ -916,7 +923,7 @@
               it.pihak +
               dok +
               (it.proyekKlien ? " · proyek " + it.proyekKlien : ""),
-            [B(beban, it.jumlah, 0), B(A.utang, 0, it.jumlah)],
+            [B(A.operasional, it.jumlah, 0), B(A.utang, 0, it.jumlah)],
           ),
         );
         (it.bayar || []).forEach((p) =>
@@ -937,10 +944,7 @@
     (ang.pakai || []).forEach((p) => {
       const a = (ang.items || []).find((x) => x.id === p.aid);
       if (!a) return;
-      // biaya yang terkait proyek klien = Beban Produksi (5-1100) supaya Laba Kotor mencerminkan margin proyek
-      const akun = a.dealId
-        ? A.produksi
-        : BEBAN_KATEGORI[a.kategori] || BEBAN_KATEGORI.Lainnya;
+      const akun = akunBeban(a.judul, a.kategori);
       out.push(
         entri(
           p.tgl,
@@ -953,11 +957,12 @@
         ),
       );
     });
-    // gaji (payroll): dicatat saat slip dibayar. PPh 21 & BPJS yang dipotong dianggap langsung disetor, jadi kas keluar = beban gaji.
+    // Gaji: dicatat saat slip dibayar. PPh21 dipisah ke PPh21 Expense.
     bulanSeed().forEach(([y, m]) => {
       const ss = statusSlip(y, m);
       if (ss.st !== "dibayar") return;
-      const g = gajiBulan(y, m);
+      const g = gajiBulan(y, m),
+        pph = g.pph || 0;
       out.push(
         entri(
           tglKey(ss.tgl),
@@ -966,60 +971,88 @@
           "Gaji & tunjangan",
           "operasi",
           "Gaji " + BLN[m] + " " + y + " (" + EMP.length + " pegawai)",
-          [B(A.gaji, g.beban, 0), B(A.kas, 0, g.beban)],
+          [
+            B(A.gaji, g.beban - pph, 0),
+            B(A.pph21, pph, 0),
+            B(A.kas, 0, g.beban),
+          ].filter((b) => b.d || b.k),
         ),
       );
     });
     return out;
   }
 
-  // Transaksi manual di halaman Kas: setoran modal, pendapatan lain-lain, beban lain-lain
+  // Transaksi manual di halaman Kas -> [debit, kredit, kategori, grup]
+  const KB_AKUN = {
+    modal: [A.kas, A.modal, "Setoran modal", "pendanaan"],
+    pendapatan: [A.kas, A.pendapatanLain, "Pendapatan lain-lain", "operasi"],
+    beban: [A.operasional, A.kas, "Operating expense", "operasi"],
+    iklan: [A.iklan, A.kas, "Advertising expense", "operasi"],
+    sewa: [A.sewa, A.kas, "Rent expense", "operasi"],
+    lisensi: [A.lisensi, A.kas, "License expense", "operasi"],
+    asuransi: [A.asuransi, A.kas, "Insurance expense", "operasi"],
+    bank: [A.bank, A.kas, "Bank service charge", "operasi"],
+    kaskecil: [A.kasKecil, A.kas, "Isi Petty Cash", "operasi"],
+    beban_kaskecil: [
+      A.operasional,
+      A.kasKecil,
+      "Operating expense (Petty Cash)",
+      "operasi",
+    ],
+    perlengkapan: [A.perlengkapan, A.kas, "Pembelian Supplies", "operasi"],
+    peralatan: [A.peralatan, A.kas, "Pembelian Equipment", "investasi"],
+  };
   function susunKb() {
     const kb = ambil("kasbank");
     return (kb.tx || [])
       .map((t) => {
-        const k = "k:" + t.id;
-        if (t.jenis === "modal")
-          return entri(
-            t.tgl,
-            k,
-            "Kas",
-            "Setoran modal",
-            "pendanaan",
-            t.ket || "Setoran modal",
-            [B(A.kas, t.jumlah, 0), B(A.modal, 0, t.jumlah)],
-          );
-        if (t.jenis === "pendapatan")
-          return entri(
-            t.tgl,
-            k,
-            "Kas",
-            "Pendapatan lain-lain",
-            "operasi",
-            t.ket || "Pendapatan lain-lain",
-            [B(A.kas, t.jumlah, 0), B(A.pendapatanLain, 0, t.jumlah)],
-          );
-        if (t.jenis === "beban")
-          return entri(
-            t.tgl,
-            k,
-            "Kas",
-            "Beban lain-lain",
-            "operasi",
-            t.ket || "Beban lain-lain",
-            [B(A.lainnya, t.jumlah, 0), B(A.kas, 0, t.jumlah)],
-          );
-        return null;
+        const c = KB_AKUN[t.jenis];
+        if (!c) return null;
+        return entri(t.tgl, "k:" + t.id, "Kas", c[2], c[3], t.ket || c[2], [
+          B(c[0], t.jumlah, 0),
+          B(c[1], 0, t.jumlah),
+        ]);
       })
       .filter(Boolean);
   }
 
-  // Semua jurnal, urut tanggal, bernomor JU/YYYY/MM/NNN per bulan
+  // Penyusutan otomatis tiap akhir bulan (garis lurus) dari total pembelian Equipment
+  function susunPenyusutan() {
+    const tx = (ambil("kasbank").tx || []).filter(
+      (t) => t.jenis === "peralatan",
+    );
+    if (!tx.length) return [];
+    const out = [];
+    bulanSeed().forEach(([y, m]) => {
+      const akhir = tglKey(new Date(y, m + 1, 0));
+      if (akhir > hariIni()) return;
+      const nilai = tx
+        .filter((t) => t.tgl <= akhir)
+        .reduce((a, t) => a + t.jumlah, 0);
+      const dep = Math.round(nilai / MASA_PAKAI_BULAN);
+      if (dep > 0)
+        out.push(
+          entri(
+            akhir,
+            "dep:" + y + "-" + m,
+            "Penyusutan",
+            "Penyusutan peralatan",
+            "operasi",
+            "Penyusutan Equipment " + BLN[m] + " " + y,
+            [B(A.penyusutan, dep, 0), B(A.akumPeralatan, 0, dep)],
+          ),
+        );
+    });
+    return out;
+  }
+
   function jurnal() {
-    const semua = [...susunDasar(), ...susunKb()].map((e, i) => ({
-      ...e,
-      urut: i,
-    }));
+    const semua = [...susunDasar(), ...susunKb(), ...susunPenyusutan()].map(
+      (e, i) => ({
+        ...e,
+        urut: i,
+      }),
+    );
     semua.sort((a, b) => a.tgl.localeCompare(b.tgl) || a.urut - b.urut);
     const cnt = {};
     semua.forEach((e) => {
@@ -1094,7 +1127,11 @@
       lrIni = labaRugi(awalTahun, sampai, jur).laba;
     const aset = [
       [A.kas[1], sal(A.kas)],
+      [A.kasKecil[1], sal(A.kasKecil)],
       [A.piutang[1], sal(A.piutang)],
+      [A.perlengkapan[1], sal(A.perlengkapan)],
+      [A.peralatan[1], sal(A.peralatan)],
+      [A.akumPeralatan[1], sal(A.akumPeralatan)], // negatif (pengurang aset)
     ];
     const liab = [[A.utang[1], kre(A.utang)]];
     const ekuitas = [
@@ -1120,6 +1157,7 @@
   function arusKas(dari, sampai, jur = jurnal()) {
     let awal = 0;
     const op = new Map(),
+      iv = new Map(),
       pd = new Map();
     jur.forEach((e) => {
       const net = e.baris.reduce(
@@ -1129,23 +1167,28 @@
       if (!net) return;
       if (e.tgl < dari) awal += net;
       else if (e.tgl <= sampai) {
-        const mp = e.grup === "pendanaan" ? pd : op;
+        const mp =
+          e.grup === "pendanaan" ? pd : e.grup === "investasi" ? iv : op;
         mp.set(e.kat, (mp.get(e.kat) || 0) + net);
       }
     });
     const arr = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]);
     const operasi = arr(op),
+      investasi = arr(iv),
       pendanaan = arr(pd),
       tO = operasi.reduce((a, r) => a + r[1], 0),
+      tI = investasi.reduce((a, r) => a + r[1], 0),
       tP = pendanaan.reduce((a, r) => a + r[1], 0);
     return {
       saldoAwal: awal,
       operasi,
+      investasi,
       pendanaan,
       totalOperasi: tO,
+      totalInvestasi: tI,
       totalPendanaan: tP,
-      kenaikan: tO + tP,
-      saldoAkhir: awal + tO + tP,
+      kenaikan: tO + tI + tP,
+      saldoAkhir: awal + tO + tI + tP,
     };
   }
 
@@ -1319,7 +1362,9 @@
     VERSI,
     A,
     DIVISI,
-    BEBAN_KATEGORI,
+    akunBeban,
+    MASA_PAKAI_BULAN,
+    KB_AKUN,
     SEMUA_AKUN,
     jenisAkun,
     sisiNormal,

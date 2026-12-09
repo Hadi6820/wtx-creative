@@ -1,6 +1,6 @@
-// Halaman Laporan Keuangan: Laba Rugi, Neraca, Arus Kas, dan Buku Besar (termasuk Neraca Saldo). Semua bisa diunduh sebagai CSV.
-// Urutan script: payroll.js, auth.js, sidebar.js, hris.js, bd-data.js, keuangan-data.js, laporan-keuangan.js
-// Memakai dari file lain: TODAY, BLN, MIN_YEAR, rp(), fmtD(), $() · esc(), pad2(), tglKey(), parseTgl() · KEU (keuangan-data.js)
+// Halaman Laporan Keuangan: Laba Rugi, Neraca, Arus Kas, dan Buku Besar (termasuk Neraca Saldo). Semua bisa diunduh sebagai Excel.
+// Urutan script: payroll.js, auth.js, ekspor.js, sidebar.js, hris.js, bd-data.js, keuangan-data.js, laporan-keuangan.js
+// Memakai dari file lain: TODAY, BLN, MIN_YEAR, rp(), fmtD(), $() · esc(), pad2(), tglKey(), parseTgl() · KEU (keuangan-data.js) · EKSPOR (ekspor.js)
 // Semua laporan dihitung dari satu jurnal (KEU.jurnal), jadi angkanya selalu saling cocok: laba rugi -> neraca, arus kas -> saldo kas, buku besar -> neraca saldo.
 (() => {
   const TAB = [
@@ -133,35 +133,6 @@
       <p class="meta">Pembanding: ${labelLalu()} (selisih laba ${persen(a.laba, b.laba)}). Pendapatan dan beban dicatat saat tagihan terbit/klaim disetujui (basis akrual); gaji dicatat saat slip dibayar tanggal 30.</p>`;
     return h;
   }
-  function csvLR(jur) {
-    const x = dataLR(jur),
-      { a, b } = x;
-    const rows = [["Laporan laba rugi", labelPeriode(), labelLalu()]];
-    const blok = (t, arr) => {
-      rows.push([t, "", ""]);
-      arr.forEach((r) => rows.push([r.k + " " + r.n, r.a, r.b]));
-    };
-    blok("Pendapatan", x.pend);
-    rows.push(["Total pendapatan", a.totalPend, b.totalPend]);
-    blok("Beban produksi", x.produksi);
-    rows.push(["Laba kotor", a.labaKotor, b.labaKotor]);
-    blok("Beban usaha", x.operasi);
-    rows.push(["Total beban", a.totalBeban, b.totalBeban]);
-    rows.push(["Laba (rugi) bersih", a.laba, b.laba]);
-    if (x.estGaji || x.estGajiLalu) {
-      rows.push([
-        "Estimasi beban gaji belum dicatat",
-        x.estGaji,
-        x.estGajiLalu,
-      ]);
-      rows.push([
-        "Laba (rugi) setelah estimasi gaji",
-        a.laba - x.estGaji,
-        b.laba - x.estGajiLalu,
-      ]);
-    }
-    return [rows, "laba-rugi-" + (pM < 0 ? pY : pY + "-" + pad2(pM + 1))];
-  }
 
   // ---------- Neraca ----------
   function htmlNR(jur) {
@@ -187,24 +158,6 @@
       <p class="${n.selisih ? "kt-neg" : "kt-ok"}">${n.selisih ? "Tidak seimbang, selisih " + rpS(n.selisih) : "Seimbang: total aset = liabilitas + ekuitas (" + rp(n.totalAset) + ")"}</p>
       <p class="meta">Laba tahun berjalan dihitung dari seluruh pendapatan dikurangi beban sejak 1 Januari ${s.slice(0, 4)}. Gaji yang belum dibayar pada bulan berjalan belum termasuk.</p>`;
   }
-  function csvNR(jur) {
-    const s = sampaiNeraca(),
-      n = KEU.neraca(s, jur);
-    const rows = [
-      ["Neraca per " + s, "Jumlah"],
-      ["ASET", ""],
-    ];
-    n.aset.forEach((r) => rows.push(r));
-    rows.push(["Total aset", n.totalAset], ["LIABILITAS", ""]);
-    n.liab.forEach((r) => rows.push(r));
-    rows.push(["Total liabilitas", n.totalLiab], ["EKUITAS", ""]);
-    n.ekuitas.forEach((r) => rows.push(r));
-    rows.push(
-      ["Total ekuitas", n.totalEkuitas],
-      ["Liabilitas + ekuitas", n.totalLiab + n.totalEkuitas],
-    );
-    return [rows, "neraca-" + s];
-  }
 
   // ---------- Arus Kas ----------
   function htmlAK(jur) {
@@ -217,18 +170,22 @@
             `<tr><td class="ind">${esc(l)}</td><td class="${cls(v)}">${rpS(v)}</td></tr>`,
         )
         .join("");
+    const kosong = `<tr><td class="ind meta" colspan="2">Tidak ada</td></tr>`;
     const cek = KEU.saldoKas(s, jur);
     return `<div class="kt-wrap"><table class="kt-tbl"><thead><tr><th>Laporan arus kas · ${labelPeriode()}</th><th class="n">Jumlah</th></tr></thead><tbody>
       <tr class="sec"><td>Saldo kas awal</td><td class="n">${rpS(k.saldoAwal)}</td></tr>
       <tr class="sec"><td colspan="2">Arus kas dari aktivitas operasi</td></tr>
-      ${baris(k.operasi) || `<tr><td class="ind meta" colspan="2">Tidak ada</td></tr>`}
+      ${baris(k.operasi) || kosong}
       <tr class="jml"><td>Kas bersih dari operasi</td><td class="${cls(k.totalOperasi)}">${rpS(k.totalOperasi)}</td></tr>
+      <tr class="sec"><td colspan="2">Arus kas dari aktivitas investasi</td></tr>
+      ${baris(k.investasi) || kosong}
+      <tr class="jml"><td>Kas bersih dari investasi</td><td class="${cls(k.totalInvestasi)}">${rpS(k.totalInvestasi)}</td></tr>
       <tr class="sec"><td colspan="2">Arus kas dari aktivitas pendanaan</td></tr>
-      ${baris(k.pendanaan) || `<tr><td class="ind meta" colspan="2">Tidak ada</td></tr>`}
+      ${baris(k.pendanaan) || kosong}
       <tr class="jml"><td>Kas bersih dari pendanaan</td><td class="${cls(k.totalPendanaan)}">${rpS(k.totalPendanaan)}</td></tr>
       <tr class="jml"><td>Kenaikan (penurunan) kas</td><td class="${cls(k.kenaikan)}">${rpS(k.kenaikan)}</td></tr>
       </tbody><tfoot><tr><td>Saldo kas akhir</td><td class="n">${rpS(k.saldoAkhir)}</td></tr></tfoot></table></div>
-      <p class="${Math.round(cek - k.saldoAkhir) ? "kt-neg" : "kt-ok"}">${Math.round(cek - k.saldoAkhir) ? "Tidak cocok dengan saldo Kas: " + rpS(cek) : "Cocok dengan saldo Kas per " + fmtD(parseTgl(s))}</p>
+      <p class="${Math.round(cek - k.saldoAkhir) ? "kt-neg" : "kt-ok"}">${Math.round(cek - k.saldoAkhir) ? "Tidak cocok dengan saldo Cash in Bank: " + rpS(cek) : "Cocok dengan saldo Cash in Bank per " + fmtD(parseTgl(s))}</p>
       <p class="meta">Rincian mutasi ada di halaman Kas.</p>`;
   }
   function csvAK(jur) {
@@ -240,10 +197,11 @@
       ["Aktivitas operasi", ""],
     ];
     k.operasi.forEach((r) => rows.push(r));
-    rows.push(
-      ["Kas bersih dari operasi", k.totalOperasi],
-      ["Aktivitas pendanaan", ""],
-    );
+    rows.push(["Kas bersih dari operasi", k.totalOperasi]);
+    rows.push(["Aktivitas investasi", ""]);
+    k.investasi.forEach((r) => rows.push(r));
+    rows.push(["Kas bersih dari investasi", k.totalInvestasi]);
+    rows.push(["Aktivitas pendanaan", ""]);
     k.pendanaan.forEach((r) => rows.push(r));
     rows.push(
       ["Kas bersih dari pendanaan", k.totalPendanaan],
@@ -295,35 +253,214 @@
         <tfoot><tr><td colspan="3">Total · saldo akhir</td><td class="n">${rp(b.totalD)}</td><td class="n">${rp(b.totalK)}</td><td class="${cls(b.saldoAkhir)}">${rpS(b.saldoAkhir)}</td></tr></tfoot>
       </table></div>`;
   }
-  function csvBB(jur) {
-    const [d, s] = rentang(),
-      b = KEU.bukuBesar(pAkun, d, s, jur);
-    const rows = [
-      ["Buku besar", b.akun[0] + " " + b.akun[1], labelPeriode()],
-      [
-        "Tanggal",
-        "No. jurnal",
-        "Keterangan",
-        "Sumber",
-        "Debit",
-        "Kredit",
-        "Saldo",
+
+  // ---------- Unduh Excel ----------
+  // Mencari kode akun dari nama akun (dipakai di Neraca supaya kode & nama bisa dipisah)
+  const akunKode = (nama) =>
+    (KEU.SEMUA_AKUN.find((a) => a[1] === nama) || [""])[0];
+  const KOL_AKUN = [
+    { h: "Kode akun", w: 13 },
+    { h: "Nama akun", w: 40 },
+  ];
+
+  function xlLR(jur) {
+    const x = dataLR(jur),
+      { a, b } = x;
+    const sum = (arr, f) => arr.reduce((acc, r) => acc + r[f], 0);
+    const baris = [];
+    const akun = (arr) => arr.forEach((r) => baris.push([r.k, r.n, r.a, r.b]));
+    baris.push({ sec: "Pendapatan" });
+    akun(x.pend);
+    baris.push({ jml: ["", "Total pendapatan", a.totalPend, b.totalPend] });
+    baris.push({ sec: "Beban produksi" });
+    akun(x.produksi);
+    baris.push({ jml: ["", "Laba kotor", a.labaKotor, b.labaKotor] });
+    baris.push({ sec: "Beban usaha" });
+    akun(x.operasi);
+    baris.push({
+      jml: ["", "Total beban usaha", sum(x.operasi, "a"), sum(x.operasi, "b")],
+    });
+    baris.push({ jml: ["", "Laba (rugi) bersih", a.laba, b.laba] });
+    if (x.estGaji || x.estGajiLalu) {
+      baris.push({ sec: "Catatan: gaji yang belum dicatat" });
+      baris.push([
+        "",
+        "Estimasi beban gaji (slip belum dibayar)",
+        x.estGaji,
+        x.estGajiLalu,
+      ]);
+      baris.push({
+        jml: [
+          "",
+          "Laba (rugi) setelah estimasi gaji",
+          a.laba - x.estGaji,
+          b.laba - x.estGajiLalu,
+        ],
+      });
+    }
+    return {
+      dokumen: "Laporan Laba Rugi",
+      periode: labelPeriode(),
+      info: ["Pembanding: " + labelLalu()],
+      sheets: [
+        {
+          nama: "Laba rugi",
+          judul: "Laporan laba rugi",
+          kolom: [
+            ...KOL_AKUN,
+            { h: labelPeriode(), t: "rp", w: 22 },
+            { h: labelLalu(), t: "rp", w: 22 },
+          ],
+          baris,
+        },
       ],
+    };
+  }
+
+  function xlNR(jur) {
+    const s = sampaiNeraca(),
+      n = KEU.neraca(s, jur);
+    const blok = (judul, arr, label, total) => [
+      { sec: judul },
+      ...arr.map(([l, v]) => [akunKode(l), l, v]),
+      { jml: ["", label, total] },
     ];
-    rows.push([d, "", "Saldo awal", "", "", "", b.saldoAwal]);
-    b.rows.forEach((r) =>
-      rows.push([r.tgl, r.no, r.ket, r.sumber, r.d, r.k, r.saldo]),
-    );
-    rows.push(["", "", "Total", "", b.totalD, b.totalK, b.saldoAkhir]);
-    return [
-      rows,
-      "buku-besar-" + b.akun[0] + "-" + (pM < 0 ? pY : pY + "-" + pad2(pM + 1)),
+    const baris = [
+      ...blok("Aset", n.aset, "Total aset", n.totalAset),
+      ...blok("Liabilitas", n.liab, "Total liabilitas", n.totalLiab),
+      ...blok("Ekuitas", n.ekuitas, "Total ekuitas", n.totalEkuitas),
+      {
+        jml: ["", "Total liabilitas + ekuitas", n.totalLiab + n.totalEkuitas],
+      },
     ];
+    const per = "per " + fmtD(parseTgl(s));
+    return {
+      dokumen: "Neraca",
+      periode: per,
+      info: [
+        n.selisih
+          ? "Tidak seimbang, selisih " + rpS(n.selisih)
+          : "Seimbang: total aset = liabilitas + ekuitas",
+      ],
+      sheets: [
+        {
+          nama: "Neraca",
+          judul: "Neraca " + per,
+          kolom: [...KOL_AKUN, { h: "Jumlah", t: "rp", w: 22 }],
+          baris,
+        },
+      ],
+    };
+  }
+
+  function xlAK(jur) {
+    const [d, s] = rentang(),
+      k = KEU.arusKas(d, s, jur);
+    const baris = [
+      { jml: ["Saldo kas awal", k.saldoAwal] },
+      { sec: "Arus kas dari aktivitas operasi" },
+      ...k.operasi.map(([l, v]) => [l, v]),
+      { jml: ["Kas bersih dari operasi", k.totalOperasi] },
+      { sec: "Arus kas dari aktivitas pendanaan" },
+      ...k.pendanaan.map(([l, v]) => [l, v]),
+      { jml: ["Kas bersih dari pendanaan", k.totalPendanaan] },
+      { jml: ["Kenaikan (penurunan) kas", k.kenaikan] },
+      { jml: ["Saldo kas akhir", k.saldoAkhir] },
+    ];
+    return {
+      dokumen: "Laporan Arus Kas",
+      periode: labelPeriode(),
+      sheets: [
+        {
+          nama: "Arus kas",
+          judul: "Laporan arus kas",
+          kolom: [
+            { h: "Keterangan", w: 48 },
+            { h: "Jumlah", t: "rp", w: 22 },
+          ],
+          baris,
+        },
+      ],
+    };
+  }
+
+  function xlBB(jur) {
+    const [d, s] = rentang(),
+      hi = tglKey(TODAY),
+      sTb = s > hi ? hi : s;
+    const tb = KEU.neracaSaldo(sTb, jur),
+      b = KEU.bukuBesar(pAkun, d, s, jur);
+    const totD = tb.reduce((a, r) => a + r.d, 0),
+      totK = tb.reduce((a, r) => a + r.k, 0);
+    return {
+      dokumen: "Buku Besar " + b.akun[0] + " " + b.akun[1],
+      periode: labelPeriode(),
+      sheets: [
+        {
+          nama: "Buku besar " + b.akun[0],
+          judul: "Buku besar akun",
+          info: [
+            "Kode akun: " + b.akun[0],
+            "Nama akun: " + b.akun[1],
+            "Saldo normal: " + (b.normal === "d" ? "debit" : "kredit"),
+          ],
+          kolom: [
+            { h: "Tanggal", t: "tgl", w: 14 },
+            { h: "No. jurnal", w: 18 },
+            { h: "Keterangan", w: 48, wrap: true },
+            { h: "Sumber", w: 14 },
+            { h: "Debit", t: "rp", w: 18 },
+            { h: "Kredit", t: "rp", w: 18 },
+            { h: "Saldo", t: "rp", w: 18 },
+          ],
+          baris: [
+            { jml: [d, "", "Saldo awal", "", "", "", b.saldoAwal] },
+            ...b.rows.map((r) => [
+              r.tgl,
+              r.no,
+              r.ket,
+              r.sumber,
+              r.d,
+              r.k,
+              r.saldo,
+            ]),
+            {
+              jml: [
+                "",
+                "",
+                "Total · saldo akhir",
+                "",
+                b.totalD,
+                b.totalK,
+                b.saldoAkhir,
+              ],
+            },
+          ],
+          filter: true,
+        },
+        {
+          nama: "Neraca saldo",
+          judul: "Neraca saldo per " + fmtD(parseTgl(sTb)),
+          kolom: [
+            { h: "Kode akun", w: 13 },
+            { h: "Nama akun", w: 40 },
+            { h: "Debit", t: "rp", w: 20 },
+            { h: "Kredit", t: "rp", w: 20 },
+            { h: "Saldo", t: "rp", w: 20 },
+          ],
+          baris: [
+            ...tb.map((r) => [r.kode, r.nama, r.d, r.k, r.saldo]),
+            { jml: ["", "Total", totD, totK, ""] },
+          ],
+          filter: true,
+        },
+      ],
+    };
   }
 
   // ---------- Render & event ----------
   const HTML = { lr: htmlLR, nr: htmlNR, ak: htmlAK, bb: htmlBB };
-  const CSV = { lr: csvLR, nr: csvNR, ak: csvAK, bb: csvBB };
+  const EKS = { lr: xlLR, nr: xlNR, ak: xlAK, bb: xlBB };
   function render() {
     const jur = KEU.jurnal();
     renderPicker(jur);
@@ -347,8 +484,9 @@
       return render();
     }
     if (t.closest("#btnCsv")) {
-      const [rows, nama] = CSV[tab](KEU.jurnal());
-      KEU.csv(nama + ".csv", rows);
+      if (typeof EKSPOR === "undefined")
+        return alert("ekspor.js belum dimuat di halaman ini.");
+      EKSPOR.unduh(EKS[tab](KEU.jurnal()));
     }
   });
   document.addEventListener("change", (ev) => {

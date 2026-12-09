@@ -26,7 +26,7 @@ const TELAT_LEWAT = 550,
 const TRANSPORT_PER_HARI = 20000; // uang transport = 20.000 x jumlah kehadiran (hari hadir) dalam sebulan
 
 // Tunjangan jabatan = 10% x gaji pokok, untuk jabatan berikut
-const TUNJ_JABATAN_PERSEN = 0.1;
+const TUNJ_JABATAN_PERSEN = 0.05;
 const JABATAN_TUNJANGAN = [
   "CEO",
   "Creative Director",
@@ -72,8 +72,8 @@ const EMP = [
     nama: "Muhammad Owen Westernix",
     jabatan: "CEO",
     nik: "WTX-001",
-    pokok: 6500000,
-    tunj: 650000,
+    pokok: 5000000,
+    tunj: 250000,
     seed: 17,
   },
   {
@@ -81,8 +81,8 @@ const EMP = [
     nama: "Aliyah Salwa Farahdilla",
     jabatan: "Creative Director",
     nik: "WTX-002",
-    pokok: 6000000,
-    tunj: 600000,
+    pokok: 4500000,
+    tunj: 225000,
     seed: 28,
   },
   {
@@ -90,8 +90,8 @@ const EMP = [
     nama: "Dwi Putri Syahara",
     jabatan: "Production Manager",
     nik: "WTX-003",
-    pokok: 5500000,
-    tunj: 550000,
+    pokok: 4500000,
+    tunj: 225000,
     seed: 39,
   },
   {
@@ -99,8 +99,8 @@ const EMP = [
     nama: "Jihan Al Fira",
     jabatan: "Head of Finance",
     nik: "WTX-004",
-    pokok: 5500000,
-    tunj: 550000,
+    pokok: 4500000,
+    tunj: 225000,
     seed: 41,
   },
   {
@@ -108,8 +108,8 @@ const EMP = [
     nama: "Gilang Hadi Ramadhan",
     jabatan: "Head of HR & IT Support",
     nik: "WTX-005",
-    pokok: 5500000,
-    tunj: 550000,
+    pokok: 4500000,
+    tunj: 225000,
     seed: 53,
   },
   {
@@ -118,7 +118,7 @@ const EMP = [
     jabatan: "HR Admin",
     nik: "WTX-008",
     pokok: 3500000,
-    tunj: 350000,
+    tunj: 175000,
     seed: 64,
   },
   {
@@ -127,7 +127,7 @@ const EMP = [
     jabatan: "Business Development Manager",
     nik: "WTX-010",
     pokok: 4500000,
-    tunj: 450000,
+    tunj: 225000,
     seed: 75,
   },
   {
@@ -135,8 +135,8 @@ const EMP = [
     nama: "Sahara Iqmar",
     jabatan: "Lead Photographer",
     nik: "WTX-006",
-    pokok: 4500000,
-    tunj: 450000,
+    pokok: 4000000,
+    tunj: 200000,
     seed: 86,
   },
   {
@@ -144,8 +144,8 @@ const EMP = [
     nama: "Muhammad Farhan Ramadhan",
     jabatan: "Lead Videographer",
     nik: "WTX-007",
-    pokok: 4500000,
-    tunj: 450000,
+    pokok: 4000000,
+    tunj: 200000,
     seed: 97,
   },
   {
@@ -153,8 +153,8 @@ const EMP = [
     nama: "Lia Permata Sari",
     jabatan: "Lead Post-Production",
     nik: "WTX-009",
-    pokok: 4500000,
-    tunj: 450000,
+    pokok: 4000000,
+    tunj: 200000,
     seed: 108,
   },
   {
@@ -163,7 +163,7 @@ const EMP = [
     jabatan: "Photographer",
     nik: "WTX-011",
     pokok: 3200000,
-    tunj: 320000,
+    tunj: 160000,
     seed: 119,
   },
   {
@@ -172,7 +172,7 @@ const EMP = [
     jabatan: "Videographer",
     nik: "WTX-012",
     pokok: 3200000,
-    tunj: 320000,
+    tunj: 160000,
     seed: 120,
   },
   {
@@ -181,7 +181,7 @@ const EMP = [
     jabatan: "Editor Photo",
     nik: "WTX-013",
     pokok: 3200000,
-    tunj: 320000,
+    tunj: 160000,
     seed: 131,
   },
   {
@@ -190,7 +190,7 @@ const EMP = [
     jabatan: "Editor Video",
     nik: "WTX-014",
     pokok: 3200000,
-    tunj: 320000,
+    tunj: 160000,
     seed: 142,
   },
   {
@@ -199,7 +199,7 @@ const EMP = [
     jabatan: "Finance",
     nik: "WTX-015",
     pokok: 3500000,
-    tunj: 350000,
+    tunj: 175000,
     seed: 153,
   },
   {
@@ -208,7 +208,7 @@ const EMP = [
     jabatan: "HR Admin",
     nik: "WTX-016",
     pokok: 3500000,
-    tunj: 350000,
+    tunj: 175000,
     seed: 164,
   },
 ];
@@ -321,7 +321,7 @@ function ringkas(e, m, y = selY) {
 }
 
 // Aturan gaji: lembur 1,5x (gaji pokok/173), telat Rp25.000/kali, alpa = pokok/22 per hari, PPH21 5% pokok, BPJS Kesehatan 2% pokok, BPJS Tenaga Kerja 2% pokok
-// Tambahan: tunjangan jabatan 10% pokok, bonus target kerja 5% pokok (jika tercapai), uang transport = Rp20.000 x hari hadir
+// Tambahan: tunjangan jabatan 5% pokok, bonus target kerja 5% pokok (jika tercapai), uang transport = Rp20.000 x hari hadir
 function hitungSlip(e, m, y = selY) {
   const s = ringkas(e, m, y);
   const jamLembur = Math.floor(s.lembur / 60);
@@ -501,8 +501,8 @@ function slipHTML(e, m, y, bacaSaja = false) {
     ${row("Kehadiran", sl.s.hadir + " dari " + sl.s.hariKerja + " hari")}
     <hr>
     ${row("Gaji pokok", rp(e.pokok))}
-    ${row("Tunjangan pokok (10%)", rp(e.tunj))}
-    ${sl.tunjJabatan ? row("Tunjangan jabatan (10%)", rp(sl.tunjJabatan)) : ""}
+    ${row("Tunjangan pokok (5%)", rp(e.tunj))}
+    ${sl.tunjJabatan ? row("Tunjangan jabatan (5%)", rp(sl.tunjJabatan)) : ""}
     ${sl.bonusHak ? row("Bonus target kerja (5%)" + (sl.tercapai ? "" : " — target belum tercapai"), rp(sl.bonus)) : ""}
     ${row("Uang transport (" + sl.s.hadir + " × " + rp(TRANSPORT_PER_HARI) + ")", rp(sl.transport))}
     ${row("Lembur (" + sl.jamLembur + " jam)", rp(sl.upahLembur))}

@@ -18,9 +18,9 @@ const ME = (
 // [key, label, path, ikon] — tambah halaman baru cukup dengan menambah satu baris di sini
 const NAV = [
   ["dashboard", "Dashboard", "creative/dashboard.html", "grid"],
+  ["anggaran", "Anggaran", "creative/anggaran.html", "cashmove"],
   ["proyek", "Proyek", "creative/project.html", "board"],
   ["shooting", "Shooting", "creative/shooting.html", "camera"],
-  ["anggaran", "Anggaran", "creative/anggaran.html", "budget"],
   ["tim", "Tim Kreatif", "creative/team.html", "users"],
   // Nilai 'true' agar diberikan class "pisah"
   ["hris", "Portal HRIS", "hris/dashboard.html", "hris", true],
@@ -32,12 +32,12 @@ const NAV = [
 ];
 const ICON = {
   grid: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  cashmove:
+    '<path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M7 15h-3a1 1 0 0 1 -1 -1v-8a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v3" /><path d="M12 19h-4a1 1 0 0 1 -1 -1v-8a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v2.5" /><path d="M15.92 13.437a2 2 0 1 0 -2.472 2.486" /><path d="M16 19h6" /><path d="M19 16l3 3l-3 3" />',
   board:
     '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/>',
   camera:
     '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13" r="3.5"/>',
-  budget:
-    '<path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',
   users:
     '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.5c2 .7 3.5 2.6 3.5 5.5"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',

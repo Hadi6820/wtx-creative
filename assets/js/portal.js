@@ -877,7 +877,7 @@ function renderPengaturan() {
       </div></section>
     <section class="panel"><h3>Data kepegawaian</h3>
       ${kv("Nama lengkap", esc(portalMe.nama))}${kv("NIK", esc(portalMe.nik))}${kv("Jabatan", esc(portalMe.jabatan))}
-      ${kv("Jam kerja", "09:00–18:00")}${kv("Gaji pokok", rp(portalMe.pokok))}${kv("Tunjangan pokok (10%)", rp(portalMe.tunj))}${tunjJabatanDari(portalMe) ? kv("Tunjangan jabatan (10%)", rp(tunjJabatanDari(portalMe))) : ""}${JABATAN_BONUS.includes(portalMe.jabatan) ? kv("Bonus target kerja", "5% × gaji pokok (" + rp(bonusPenuh(portalMe)) + ") jika target tercapai") : ""}${kv("Uang transport", rp(TRANSPORT_PER_HARI) + " / hari hadir")}
+      ${kv("Jam kerja", "09:00–18:00")}${kv("Gaji pokok", rp(portalMe.pokok))}${kv("Tunjangan pokok (5%)", rp(portalMe.tunj))}${tunjJabatanDari(portalMe) ? kv("Tunjangan jabatan (5%)", rp(tunjJabatanDari(portalMe))) : ""}${JABATAN_BONUS.includes(portalMe.jabatan) ? kv("Bonus target kerja", "5% × gaji pokok (" + rp(bonusPenuh(portalMe)) + ") jika target tercapai") : ""}${kv("Uang transport", rp(TRANSPORT_PER_HARI) + " / hari hadir")}
     </section>
     <section class="panel">
       <div class="top2" style="margin-bottom: 12px"><h3 style="margin: 0">Slip gaji</h3>

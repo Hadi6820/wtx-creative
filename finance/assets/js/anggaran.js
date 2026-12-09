@@ -1081,11 +1081,7 @@
 
   // ---------- Unduh jurnal ----------
   // CSV bertitik koma + BOM UTF-8 + baris "sep=;" supaya Excel (termasuk pengaturan regional Indonesia) langsung memisahkan kolom.
-  const csvSel = (v) => {
-    const s = String(v === null || v === undefined ? "" : v);
-    return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-  };
-  const csvBaris = (arr) => arr.map(csvSel).join(";");
+
   // Ringkasan satu divisi pada satu periode (YYYY-MM), logikanya sama dengan panel anggaran bulanan
   const ringkas = (key, div) => {
     const its = db.items.filter((i) => i.divisi === div && i.periode === key),
@@ -1116,6 +1112,8 @@
   };
 
   function unduhJurnal() {
+    if (typeof EKSPOR === "undefined")
+      return alert("ekspor.js belum dimuat di halaman ini.");
     const semuaBulan = pM < 0,
       daftar = LIHAT,
       keys = semuaBulan
@@ -1133,59 +1131,30 @@
       );
     const byId = new Map(its.map((i) => [i.id, i]));
 
-    const L = ["sep=;"];
-    L.push(csvBaris(["JURNAL ANGGARAN — " + labelP]));
-    L.push(
-      csvBaris([
-        "Cakupan",
-        daftar.length > 1 ? "Semua divisi" : "Divisi " + daftar[0],
-      ]),
-    );
-    L.push(
-      csvBaris([
-        "Dibuat",
-        new Date().toLocaleString("id-ID") + (USER ? " oleh " + USER.nama : ""),
-      ]),
-    );
-    L.push("");
-
-    // Rekap per bulan dan divisi
-    L.push(csvBaris(["REKAP ANGGARAN PER DIVISI"]));
-    L.push(
-      csvBaris([
-        "Periode",
-        "Divisi",
-        "Pagu (Rp)",
-        "Anggaran disetujui (Rp)",
-        "Menunggu persetujuan (Rp)",
-        "Terpakai (Rp)",
-        "Sisa pagu (Rp)",
-      ]),
-    );
+    // ---- Sheet 1: rekap per divisi ----
+    const rekap = [];
     const T = { pagu: 0, disetujui: 0, menunggu: 0, pk: 0 };
     keys.forEach((k) =>
       daftar.forEach((d) => {
         const r = ringkas(k, d);
         if (!r.pagu && !r.disetujui && !r.menunggu && !r.pk) return;
-        L.push(
-          csvBaris([
-            perLabel(k),
-            d,
-            r.pagu,
-            r.disetujui,
-            r.menunggu,
-            r.pk,
-            r.pagu - r.disetujui,
-          ]),
-        );
+        rekap.push([
+          perLabel(k),
+          d,
+          r.pagu,
+          r.disetujui,
+          r.menunggu,
+          r.pk,
+          r.pagu - r.disetujui,
+        ]);
         T.pagu += r.pagu;
         T.disetujui += r.disetujui;
         T.menunggu += r.menunggu;
         T.pk += r.pk;
       }),
     );
-    L.push(
-      csvBaris([
+    rekap.push({
+      jml: [
         "TOTAL",
         "",
         T.pagu,
@@ -1193,11 +1162,10 @@
         T.menunggu,
         T.pk,
         T.pagu - T.disetujui,
-      ]),
-    );
-    L.push("");
+      ],
+    });
 
-    // Rincian jurnal: pengajuan/penetapan anggaran dan pemakaiannya
+    // ---- Sheet 2: rincian anggaran + pemakaian ----
     const rinci = [];
     its.forEach((it) =>
       rinci.push({
@@ -1230,48 +1198,29 @@
         a.tgl.localeCompare(b.tgl) ||
         (a.jenis === "Anggaran" ? 0 : 1) - (b.jenis === "Anggaran" ? 0 : 1),
     );
-    L.push(csvBaris(["RINCIAN JURNAL"]));
-    L.push(
-      csvBaris([
-        "No",
-        "Tanggal",
-        "Jenis",
-        "Periode anggaran",
-        "Divisi",
-        "Kategori",
-        "Keterangan",
-        "Klien / proyek",
-        "Status",
-        "Anggaran (Rp)",
-        "Realisasi (Rp)",
-        "Dicatat oleh",
-      ]),
-    );
     let totAng = 0,
       totReal = 0;
-    rinci.forEach((r, i) => {
+    const barisRinci = rinci.map((r, i) => {
       if (r.jenis === "Anggaran" && r.it.status === "disetujui")
         totAng += r.angg;
       if (r.jenis === "Pemakaian") totReal += r.real;
-      L.push(
-        csvBaris([
-          i + 1,
-          r.tgl,
-          r.jenis,
-          perLabel(r.it.periode),
-          r.it.divisi,
-          r.it.kategori,
-          r.ket,
-          klienDari(r.it),
-          r.status,
-          r.angg,
-          r.real,
-          namaEmp(r.oleh),
-        ]),
-      );
+      return [
+        i + 1,
+        r.tgl,
+        r.jenis,
+        perLabel(r.it.periode),
+        r.it.divisi,
+        r.it.kategori,
+        r.ket,
+        klienDari(r.it),
+        r.status,
+        r.angg,
+        r.real,
+        namaEmp(r.oleh),
+      ];
     });
-    L.push(
-      csvBaris([
+    barisRinci.push({
+      jml: [
         "",
         "",
         "",
@@ -1284,21 +1233,53 @@
         totAng,
         totReal,
         "",
-      ]),
-    );
-
-    const blob = new Blob(["\uFEFF" + L.join("\r\n")], {
-      type: "text/csv;charset=utf-8;",
+      ],
     });
-    const url = URL.createObjectURL(blob),
-      a = document.createElement("a");
-    a.href = url;
-    a.download =
-      "jurnal-anggaran-" + (semuaBulan ? pY : perKey(pY, pM)) + ".csv";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    EKSPOR.unduh({
+      dokumen: "Anggaran",
+      periode: labelP,
+      info: [
+        "Cakupan: " +
+          (daftar.length > 1 ? "Semua divisi" : "Divisi " + daftar[0]),
+      ],
+      sheets: [
+        {
+          nama: "Rekap per divisi",
+          judul: "Rekap anggaran per divisi",
+          kolom: [
+            { h: "Periode", w: 18 },
+            { h: "Divisi", w: 26 },
+            { h: "Pagu", t: "rp", w: 18 },
+            { h: "Anggaran disetujui", t: "rp", w: 20 },
+            { h: "Menunggu persetujuan", t: "rp", w: 22 },
+            { h: "Terpakai", t: "rp", w: 18 },
+            { h: "Sisa pagu", t: "rp", w: 18 },
+          ],
+          baris: rekap,
+        },
+        {
+          nama: "Rincian",
+          judul: "Rincian anggaran dan pemakaian",
+          kolom: [
+            { h: "No", t: "n", w: 6 },
+            { h: "Tanggal", t: "tgl", w: 14 },
+            { h: "Jenis", w: 12 },
+            { h: "Periode anggaran", w: 18 },
+            { h: "Divisi", w: 24 },
+            { h: "Kategori", w: 18 },
+            { h: "Keterangan", w: 44, wrap: true },
+            { h: "Klien / proyek", w: 24 },
+            { h: "Status", w: 22 },
+            { h: "Anggaran", t: "rp", w: 18 },
+            { h: "Realisasi", t: "rp", w: 18 },
+            { h: "Dicatat oleh", w: 24 },
+          ],
+          baris: barisRinci,
+          filter: true,
+        },
+      ],
+    });
   }
 
   function pasangToolbar() {
@@ -1315,7 +1296,7 @@
     };
     if (bolehAturPagu)
       buat("btnPagu", "Atur anggaran divisi", pasangDialogPagu());
-    buat("btnJurnal", "Unduh jurnal", unduhJurnal);
+    buat("btnJurnal", "Unduh Excel", unduhJurnal);
   }
 
   // ---------- Pasang event & mulai ----------

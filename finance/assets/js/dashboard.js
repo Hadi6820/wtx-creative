@@ -88,9 +88,9 @@
       hi = tglKey(TODAY);
     const l = KEU.labaRugi(dari, sampai, jur),
       ak = KEU.arusKas(dari, sampai, jur);
-    const gajiCatat = (l.beban.find((r) => r[0] === KEU.A.gaji[0]) || [
-      0, 0, 0,
-    ])[2];
+    const gajiCatat = l.beban
+      .filter((r) => r[0] === KEU.A.gaji[0] || r[0] === KEU.A.pph21[0])
+      .reduce((a, r) => a + r[2], 0);
     const estGaji = KEU.gajiBelumDicatat(dari, sampai);
     const gaji = gajiCatat + estGaji,
       bebanUsaha = l.totalBeban - gajiCatat,

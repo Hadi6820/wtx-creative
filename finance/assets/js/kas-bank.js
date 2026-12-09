@@ -9,7 +9,16 @@
   const JENIS = {
     modal: "Setoran modal",
     pendapatan: "Pendapatan lain-lain",
-    beban: "Beban lain-lain",
+    beban: "Operating expense",
+    iklan: "Advertising expense",
+    sewa: "Rent expense",
+    lisensi: "License expense",
+    asuransi: "Insurance expense",
+    bank: "Bank service charge",
+    perlengkapan: "Beli Supplies",
+    peralatan: "Beli Equipment",
+    kaskecil: "Isi Petty Cash (dari Cash in Bank)",
+    beban_kaskecil: "Operating expense dari Petty Cash",
   };
   const MASUK = ["modal", "pendapatan"]; // jenis yang menambah kas
   const uid = () =>
@@ -164,6 +173,7 @@
     if (!(jumlah > 0)) return err("Jumlah harus lebih dari 0.");
     if (
       !MASUK.includes(jenis) &&
+      jenis !== "beban_kaskecil" &&
       KEU.saldoKas(tgl) < jumlah &&
       !confirm("Saldo kas pada tanggal itu tidak cukup. Tetap simpan?")
     )
@@ -181,25 +191,17 @@
     renderAll();
   });
 
-  // ---------- CSV ----------
-  function unduhCsv() {
+  // ---------- Excel ----------
+  function unduhExcel() {
+    if (typeof EKSPOR === "undefined")
+      return alert("ekspor.js belum dimuat di halaman ini.");
     const [dari, sampai] = rentang(),
       m = KEU.mutasiKas(dari, sampai);
-    const rows = [
-      [
-        "Tanggal",
-        "No. jurnal",
-        "Keterangan",
-        "Sumber",
-        "Masuk",
-        "Keluar",
-        "Saldo",
-        "Cocok",
-      ],
+    const baris = [
+      { jml: [dari, "", "Saldo awal", "", "", "", m.saldoAwal, ""] },
     ];
-    rows.push([dari, "", "Saldo awal", "", "", "", m.saldoAwal, ""]);
     m.rows.forEach((r) =>
-      rows.push([
+      baris.push([
         r.tgl,
         r.no,
         r.ket,
@@ -207,13 +209,53 @@
         r.masuk,
         r.keluar,
         r.saldo,
-        kb.cocok[r.ref] ? "ya" : "",
+        kb.cocok[r.ref] ? "Ya" : "",
       ]),
     );
-    KEU.csv(
-      "mutasi-kas-" + (pM < 0 ? pY : pY + "-" + pad2(pM + 1)) + ".csv",
-      rows,
-    );
+    baris.push({
+      jml: ["", "", "Total periode", "", m.masuk, m.keluar, m.saldoAkhir, ""],
+    });
+
+    const sheets = [
+      {
+        nama: "Mutasi kas",
+        judul: "Mutasi kas",
+        kolom: [
+          { h: "Tanggal", t: "tgl", w: 14 },
+          { h: "No. jurnal", w: 18 },
+          { h: "Keterangan", w: 52, wrap: true },
+          { h: "Sumber", w: 14 },
+          { h: "Masuk", t: "rp", w: 18 },
+          { h: "Keluar", t: "rp", w: 18 },
+          { h: "Saldo", t: "rp", w: 18 },
+          { h: "Cocok", w: 9, al: "center" },
+        ],
+        baris,
+        filter: true,
+      },
+    ];
+    if (kb.opname && kb.opname.tgl && kb.opname.saldo !== "") {
+      const buku = KEU.saldoKas(kb.opname.tgl);
+      sheets.push({
+        nama: "Hitung fisik",
+        judul: "Hitung fisik kas",
+        kolom: [
+          { h: "Per tanggal", t: "tgl", w: 16 },
+          { h: "Saldo buku", t: "rp", w: 20 },
+          { h: "Saldo fisik", t: "rp", w: 20 },
+          { h: "Selisih", t: "rp", w: 20 },
+        ],
+        baris: [
+          [
+            kb.opname.tgl,
+            buku,
+            +kb.opname.saldo,
+            Math.round(+kb.opname.saldo - buku),
+          ],
+        ],
+      });
+    }
+    EKSPOR.unduh({ dokumen: "Kas", periode: labelPeriode(), sheets });
   }
 
   // ---------- Event ----------
@@ -259,7 +301,7 @@
     renderAll();
   };
   $("#btnBaru").onclick = bukaForm;
-  $("#btnCsv").onclick = unduhCsv;
+  $("#btnCsv").onclick = unduhExcel;
   $("#frmBatal").onclick = () => $("#dlgForm").close();
   const dlg = $("#dlgForm");
   dlg.addEventListener("click", (ev) => {

@@ -18,11 +18,11 @@ const ME = (
 // [key, label, path, ikon] — tambah halaman baru cukup dengan menambah satu baris di sini
 const NAV = [
   ["dashboard", "Dashboard", "bizdev/dashboard.html", "grid"],
+  ["anggaran", "Anggaran", "bizdev/anggaran.html", "cashmove"],
   ["pipeline", "Pipeline klien", "bizdev/pipeline.html", "pipeline"],
   ["klien", "Daftar klien", "bizdev/klien.html", "klien"],
   ["tracking", "Tracking proyek", "bizdev/tracking.html", "track"],
   ["meeting", "Jadwal meeting", "bizdev/meeting.html", "meeting"],
-  ["anggaran", "Anggaran", "bizdev/anggaran.html", "budget"],
   ["news", "News&Update", "bizdev/updates.html", "news", true],
   ["hris", "Portal HRIS", "hris/dashboard.html", "hris", true],
   ["finance", "Portal Finance", "finance/dashboard.html", "finance"],
@@ -33,13 +33,13 @@ const NAV = [
 const ICON = {
   logo: `<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>`,
   grid: `<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>`,
+  cashmove:
+    '<path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M7 15h-3a1 1 0 0 1 -1 -1v-8a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v3" /><path d="M12 19h-4a1 1 0 0 1 -1 -1v-8a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v2.5" /><path d="M15.92 13.437a2 2 0 1 0 -2.472 2.486" /><path d="M16 19h6" /><path d="M19 16l3 3l-3 3" />',
   pipeline: `<path d="M3 4h18l-7 8v6l-4 2v-8z"/>`,
   klien: `<path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.9"/>`,
   track:
     '<path d="M12 21s-6-5.3-6-10a6 6 0 0112 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.5"/>',
   meeting: `<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>`,
-  budget:
-    '<path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',
   news: '<path d="M15 18h-5"/><path d="M18 14h-8"/><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2"/><rect width="8" height="4" x="10" y="6" rx="1"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   // TAMBAHAN: Ikon untuk Portal HRIS, Finance, Creative, BizDev, dan Logout

@@ -59,7 +59,7 @@
                     <input type="number" id="pokok" value="0" />
                   </div>
                   <div class="f">
-                    <label>Tunjangan Pokok (10% x Gaji Pokok)</label>
+                    <label>Tunjangan Pokok (5% x Gaji Pokok)</label>
                     <input type="number" id="tunj" value="0" />
                   </div>
                 </div>
@@ -70,7 +70,7 @@
                     <select id="jabatan">
                       <option value="none">Tidak Keduanya</option>
                       <option value="tunjangan">
-                        Dapat Tunj. Jabatan (10%)
+                        Dapat Tunj. Jabatan (5%)
                       </option>
                       <option value="bonus">Dapat Bonus Target (5%)</option>
                     </select>
@@ -191,7 +191,7 @@
 
         // Proses perhitungan sesuai aturan payroll
         const tunjJabatan =
-          jabatan === "tunjangan" ? Math.round(pokok * 0.1) : 0;
+          jabatan === "tunjangan" ? Math.round(pokok * TUNJ_JABATAN_PERSEN) : 0;
         const bonus =
           jabatan === "bonus" && target === "ya" ? Math.round(pokok * 0.05) : 0;
         // TRANSPORT_PER_HARI sudah ada dari payroll.js, tapi kalau mau hardcode 20000 juga bisa
@@ -220,7 +220,7 @@
           <div class="row"><span>Tunjangan Pokok</span><span>${rp(tunj)}</span></div>
         `;
         if (tunjJabatan > 0)
-          html += `<div class="row"><span>Tunjangan jabatan (10%)</span><span>${rp(tunjJabatan)}</span></div>`;
+          html += `<div class="row"><span>Tunjangan jabatan (5%)</span><span>${rp(tunjJabatan)}</span></div>`;
         if (bonus > 0)
           html += `<div class="row"><span>Bonus target kerja (5%)</span><span>${rp(bonus)}</span></div>`;
 

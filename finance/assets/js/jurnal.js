@@ -1,5 +1,5 @@
 // Panel jurnal bulanan (HRIS WTX): rekap 12 bulan + jurnal umum, memakai mesin data keuangan-data.js (window.KEU).
-// Urutan script: payroll.js, auth.js, sidebar.js, hris.js, bd-data.js, keuangan-data.js, jurnal.js, <script halaman>
+// Urutan script: payroll.js, auth.js, ekspor.js, sidebar.js, hris.js, bd-data.js, keuangan-data.js, jurnal.js, <script halaman>
 // Aktif hanya jika <body data-jurnal="on"> (supaya anggaran.html milik Creative/BizDev tidak ikut menampilkannya).
 // Sumber jurnal: tagihan & pembayaran utang/piutang, pemakaian anggaran, gaji, pajak, dan transaksi Kas & Bank.
 // Panel diperbarui otomatis setiap halaman menyimpan data (store.set dibungkus).
@@ -132,7 +132,7 @@
       <div class="kt-tools">
         <select class="fx-in" id="jrBln" aria-label="Bulan jurnal">${optBulan}</select>
         <select class="fx-in" id="jrThn" aria-label="Tahun jurnal">${optTahun}</select>
-        <button class="fx-btn" type="button" id="jrCsv"${list.length ? "" : " disabled"}>Unduh CSV</button>
+        <button class="fx-btn" type="button" id="jrCsv"${list.length ? "" : " disabled"}>Unduh Excel</button>
         <small class="meta">${label} · ${list.length} jurnal${list.length ? " · total debit " + rp(totalJ) + " = total kredit " + rp(totalJ) + " (seimbang)" : ""}</small>
       </div>
       ${rekapHTML}
@@ -140,31 +140,128 @@
       <p class="meta">Dasar akrual: pendapatan dan beban dicatat saat tagihan terbit atau pemakaian anggaran dicatat; kas dicatat saat pembayaran. Neraca, buku besar, dan laporan lain ada di halaman Laporan Keuangan.</p>`;
   }
 
-  function unduhCsv() {
+  // ---------- Unduh Excel ----------
+  function unduhExcel() {
+    if (typeof EKSPOR === "undefined")
+      return alert("ekspor.js belum dimuat di halaman ini.");
     const grup = KEU.grupBulan();
-    const list =
-      pM < 0
-        ? BLN.flatMap((_, m) => grup[bKey(pY, m)] || [])
-        : grup[bKey(pY, pM)] || [];
+    const perBulan = BLN.map((_, m) => grup[bKey(pY, m)] || []);
+    const list = pM < 0 ? perBulan.flat() : perBulan[pM];
     if (!list.length) return;
-    const rows = [
-      [
-        "No. jurnal",
-        "Tanggal",
-        "Sumber",
-        "Keterangan",
-        "Kode akun",
-        "Nama akun",
-        "Debit",
-        "Kredit",
-      ],
-    ];
+    const label = pM < 0 ? "Tahun " + pY : BLN[pM] + " " + pY;
+    const totalJ = list.reduce((a, e) => a + e.jumlah, 0);
+
+    // ---- Sheet 1: jurnal umum (tanggal & no. jurnal diulang di tiap baris supaya bisa difilter) ----
+    const barisJurnal = [];
     list.forEach((e) =>
-      e.baris.forEach((b) =>
-        rows.push([e.no, e.tgl, e.sumber, e.ket, b.a[0], b.a[1], b.d, b.k]),
-      ),
+      e.baris
+        .slice()
+        .sort((a, b) => (b.d > 0) - (a.d > 0))
+        .forEach((b) =>
+          barisJurnal.push([
+            e.tgl,
+            e.no,
+            b.a[0],
+            b.a[1],
+            e.ket,
+            e.sumber,
+            b.d,
+            b.k,
+          ]),
+        ),
     );
-    KEU.csv("jurnal-" + (pM < 0 ? pY : bKey(pY, pM)) + ".csv", rows);
+    barisJurnal.push({ jml: ["", "", "", "", "Total", "", totalJ, totalJ] });
+
+    // ---- Sheet 2: ringkasan akun ----
+    const akun = new Map();
+    list.forEach((e) =>
+      e.baris.forEach((b) => {
+        const x = akun.get(b.a[0]) || { nama: b.a[1], d: 0, k: 0 };
+        x.d += b.d;
+        x.k += b.k;
+        akun.set(b.a[0], x);
+      }),
+    );
+    const barisAkun = [...akun.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([kode, x]) => [kode, x.nama, x.d, x.k]);
+    barisAkun.push({ jml: ["", "Total", totalJ, totalJ] });
+
+    // ---- Sheet 3: rekap 12 bulan ----
+    const rk = perBulan.map(rekap),
+      tot = rekap(perBulan.flat());
+    const barisRekap = rk.map((r, m) => [
+      BLN[m],
+      r.n || 0,
+      r.pendapatan,
+      r.beban,
+      r.laba,
+      r.masuk,
+      r.keluar,
+      r.kas,
+    ]);
+    barisRekap.push({
+      jml: [
+        "Total " + pY,
+        tot.n,
+        tot.pendapatan,
+        tot.beban,
+        tot.laba,
+        tot.masuk,
+        tot.keluar,
+        tot.kas,
+      ],
+    });
+
+    EKSPOR.unduh({
+      dokumen: "Jurnal Bulanan",
+      periode: label,
+      info: [list.length + " jurnal · total debit = total kredit"],
+      sheets: [
+        {
+          nama: "Jurnal umum",
+          judul: "Jurnal umum",
+          kolom: [
+            { h: "Tanggal", t: "tgl", w: 14 },
+            { h: "No. jurnal", w: 18 },
+            { h: "Kode akun", w: 13 },
+            { h: "Nama akun", w: 30 },
+            { h: "Keterangan", w: 52, wrap: true },
+            { h: "Sumber", w: 14 },
+            { h: "Debit", t: "rp", w: 18 },
+            { h: "Kredit", t: "rp", w: 18 },
+          ],
+          baris: barisJurnal,
+          filter: true,
+        },
+        {
+          nama: "Ringkasan akun",
+          judul: "Ringkasan akun",
+          kolom: [
+            { h: "Kode akun", w: 13 },
+            { h: "Nama akun", w: 34 },
+            { h: "Debit", t: "rp", w: 20 },
+            { h: "Kredit", t: "rp", w: 20 },
+          ],
+          baris: barisAkun,
+        },
+        {
+          nama: "Rekap bulanan",
+          judul: "Rekap bulanan tahun " + pY,
+          kolom: [
+            { h: "Bulan", w: 16 },
+            { h: "Jurnal", t: "n", w: 10 },
+            { h: "Pendapatan", t: "rp", w: 18 },
+            { h: "Beban", t: "rp", w: 18 },
+            { h: "Laba / rugi", t: "rp", w: 18 },
+            { h: "Kas masuk", t: "rp", w: 18 },
+            { h: "Kas keluar", t: "rp", w: 18 },
+            { h: "Kas bersih", t: "rp", w: 18 },
+          ],
+          baris: barisRekap,
+        },
+      ],
+    });
   }
 
   panel.addEventListener("click", (ev) => {
@@ -173,7 +270,7 @@
       pM = +r.dataset.bln;
       return render();
     }
-    if (ev.target.closest("#jrCsv")) unduhCsv();
+    if (ev.target.closest("#jrCsv")) unduhExcel();
   });
   panel.addEventListener("change", (ev) => {
     if (ev.target.id === "jrBln") pM = +ev.target.value;
