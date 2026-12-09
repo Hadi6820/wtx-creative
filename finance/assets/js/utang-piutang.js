@@ -142,6 +142,35 @@
     return la - lb || a.tempo.localeCompare(b.tempo);
   };
 
+  function cekDobel(tipe, d, idSendiri) {
+    const sama = (a, b) =>
+      String(a || "")
+        .trim()
+        .toLowerCase() ===
+      String(b || "")
+        .trim()
+        .toLowerCase();
+    const lain = db.items.filter((x) => x.tipe === tipe && x.id !== idSendiri);
+    if (
+      d.no &&
+      lain.some(
+        (x) =>
+          sama(x.no, d.no) && (tipe === "piutang" || sama(x.pihak, d.pihak)),
+      )
+    )
+      return "No. dokumen " + d.no + " sudah dipakai.";
+    // hanya untuk entri baru: DP dan pelunasan 50:50 memang kembar angkanya
+    if (
+      !idSendiri &&
+      lain.some(
+        (x) =>
+          sama(x.pihak, d.pihak) && x.jumlah === d.jumlah && x.tgl === d.tgl,
+      )
+    )
+      return "Tagihan dengan pihak, jumlah, dan tanggal yang sama sudah ada.";
+    return "";
+  }
+
   // ---------- Render ----------
   function renderTabs() {
     const chips = (arr, aktif, attr) =>
@@ -496,6 +525,8 @@
         pid && BDX ? (BDX.dealById(pid) || {}).klien || "" : "";
     }
     const it = editId && db.items.find((x) => x.id === editId);
+    const dobel = cekDobel(tipeBaru, data, editId);
+    if (dobel) return err(dobel);
     if (it) {
       if (jumlah < dibayar(it))
         return err(
@@ -696,9 +727,14 @@
     const tgl = it ? it.tgl : tglKey(TODAY),
       prefix = "INV/" + tgl.slice(0, 4) + "/" + tgl.slice(5, 7) + "/",
       urut =
-        db.items.filter(
-          (i) => i.tipe === "piutang" && (i.no || "").startsWith(prefix),
-        ).length + 1;
+        Math.max(
+          0,
+          ...db.items
+            .filter(
+              (i) => i.tipe === "piutang" && (i.no || "").startsWith(prefix),
+            )
+            .map((i) => +i.no.slice(prefix.length) || 0),
+        ) + 1;
     $("#ivPihak").value = it ? it.pihak : "";
     $("#ivNo").value = it ? it.no : prefix + String(urut).padStart(3, "0");
     $("#ivTgl").value = tgl;
@@ -758,6 +794,10 @@
         ppn: x.ppn,
       },
     };
+
+    const dobel = cekDobel("piutang", data, invId);
+    if (dobel) return err(dobel);
+
     if (lama) Object.assign(lama, data);
     else {
       db.items.push({

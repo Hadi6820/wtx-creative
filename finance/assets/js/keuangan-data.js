@@ -435,6 +435,7 @@
         return true;
       ubah = true;
       if (it.bayar.length) {
+        it.asalDealId = it.dealId;
         it.dealId = null;
         return true;
       }
@@ -446,6 +447,22 @@
         let it = up.items.find(
           (x) => x.tipe === "piutang" && x.dealId === d.id && x.termin === nama,
         );
+        // deal yang dimenangkan lagi: pakai tagihan lamanya, jangan buat baru
+        if (!it) {
+          it = up.items.find(
+            (x) =>
+              x.tipe === "piutang" &&
+              !x.dealId &&
+              x.asalDealId === d.id &&
+              x.termin === nama &&
+              x.pihak === d.klien,
+          );
+          if (it) {
+            it.dealId = d.id;
+            delete it.asalDealId;
+            ubah = true;
+          }
+        }
         const ket =
           (d.kode ? "[" + d.kode + "] " : "") + d.layanan + " — " + nama;
         if (!it) {
@@ -469,7 +486,7 @@
             oleh: FIN_ID,
             dealId: d.id,
             termin: nama,
-            tempoOtomatis: true, // tempo mengikuti aturan BD (selesai + 15–30 hari) sampai diubah manual
+            tempoOtomatis: true,
             bayar: [],
           };
           up.items.push(it);

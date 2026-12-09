@@ -65,6 +65,15 @@ $("#board").onclick = (ev) => {
 f.onsubmit = (ev) => {
   ev.preventDefault();
   const all = proyek();
+  if (
+    all.some(
+      (p) =>
+        p.tahap !== "selesai" &&
+        bdSama(p.klien, f.klien.value) &&
+        bdSama(p.judul, f.judul.value),
+    )
+  )
+    return alert("Proyek ini sudah ada di papan.");
   all.push({
     id: Math.max(0, ...all.map((p) => p.id)) + 1,
     judul: f.judul.value.trim(),

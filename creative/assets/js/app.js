@@ -268,11 +268,14 @@ function sinkronDariBD() {
       if (dihapus.includes(d.id)) return; // 3) sengaja dihapus
       if (d.proyek === "menunggu_dp") return; // 1) DP belum masuk
       // proyek lama (belum tertaut) milik klien yang sama: tautkan, jangan dobel
-      const lepas = list.filter(
-        (x) => x.dealId == null && bdSama(x.klien, d.klien),
+      const lepas = list.find(
+        (x) =>
+          x.dealId == null &&
+          bdSama(x.klien, d.klien) &&
+          bdSama(x.judul, d.layanan),
       );
-      if (lepas.length === 1) {
-        p = lepas[0];
+      if (lepas) {
+        p = lepas;
         p.dealId = d.id;
         ubah++;
       }

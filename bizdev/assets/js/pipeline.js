@@ -82,13 +82,19 @@
     </button>`;
   };
 
+  const diArsip = (d) =>
+    d.tahap === "menang" && d.proyek === "selesai" && BD.statusBayar(d).lunas;
+
   function renderBoard() {
-    const deals = pipeline().filter(cocok);
+    const semua = pipeline().filter(cocok),
+      deals = semua.filter((d) => !diArsip(d)),
+      nArsip = semua.length - deals.length;
     $("#board").innerHTML = TAHAP.map(([k, n, p]) => {
       const ds = deals.filter((d) => d.tahap === k).sort(urut);
       return `<section class="kcol" data-t="${k}" data-drop="${k}" aria-label="Tahap ${n}">
         <h4><span>${n}</span><small>${ds.length} prospek · ${rp(sum(ds))}${isAktifDeal({ tahap: k }) ? " · peluang " + Math.round(p * 100) + "%" : ""}</small></h4>
         ${ds.map(kartu).join("") || `<p class="meta kosong">Belum ada.</p>`}
+        ${k === "menang" && nArsip ? `<a class="btn s" href="tracking.html">${nArsip} proyek lunas di Tracking</a>` : ""}
       </section>`;
     }).join("");
   }
@@ -104,6 +110,17 @@
     const arr = pipeline(),
       d = arr.find((x) => x.id === id);
     if (!d || d.tahap === tahap) return;
+    if (
+      tahap === "menang" &&
+      arr.some(
+        (x) =>
+          x.id !== id &&
+          x.tahap === "menang" &&
+          BD.sama(x.klien, d.klien) &&
+          x.tutup.slice(0, 7) === tglKey(TODAY).slice(0, 7),
+      )
+    )
+      return bdInfo(d.klien + " sudah punya proyek di bulan ini.", "warn");
 
     if (d.tahap === "menang") {
       const pt = BD.piutangDeal(d.id);
@@ -264,6 +281,15 @@
     if (!layanan) return err("Layanan wajib diisi.");
     if (!(nilai > 0)) return err("Nilai harus lebih dari 0.");
     if (!tutup) return err("Target tutup wajib diisi.");
+    if (
+      pipeline().some(
+        (x) =>
+          x.id !== editId &&
+          BD.sama(x.klien, klien) &&
+          BD.sama(x.layanan, layanan),
+      )
+    )
+      return err("Klien ini sudah punya kartu dengan layanan yang sama.");
     const arr = pipeline(),
       data = {
         kontak: $("#fKontak").value.trim(),

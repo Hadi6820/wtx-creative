@@ -31,6 +31,8 @@
   const tanggal = (s) => (s ? bdTglPanjang(s) : "—");
 
   function posisiTag(L) {
+    if (L.d.proyek === "selesai" && L.sb.lunas)
+      return ["Selesai & lunas", "t-ok"];
     if (L.aktif < 0) return ["Selesai & lunas", "t-ok"];
     if (L.sb.telat)
       return ["Pelunasan terlambat " + L.sb.hariTelat + " hari", "t-bad"];
@@ -109,17 +111,19 @@
       .join("");
     $("#daftarN").textContent =
       rows.length + " proyek" + (q ? " cocok dengan “" + q + "”" : "");
-    $("#daftar").innerHTML =
-      rows
-        .map((d) => {
-          const L = BD.lacakProyek(d),
-            [lbl, kls] = posisiTag(L);
-          return `<button class="row tk-row" type="button" data-kode="${esc(d.kode)}">
-            <span class="i"><b><span class="tk-kode-s">${esc(d.kode)}</span> · ${esc(d.klien)}</b><small>${esc(d.layanan)} · ${rp(d.nilai)} · ${L.persen}%</small></span>
-            <span class="tag ${kls}">${esc(lbl)}</span></button>`;
-        })
-        .join("") ||
-      `<p class="meta">Belum ada proyek. Kode dibuat otomatis saat deal dipindah ke Menang.</p>`;
+    $("#daftar").innerHTML = rows.length
+      ? `<div class="scroll" style="max-height:460px"><table>
+          <thead><tr><th>Nama klien</th><th>ID proyek</th><th>Status</th></tr></thead>
+          <tbody>${rows
+            .map((d) => {
+              const [lbl, kls] = posisiTag(BD.lacakProyek(d));
+              return `<tr data-kode="${esc(d.kode)}" style="cursor:pointer">
+                <td><b>${esc(d.klien)}</b></td>
+                <td><button type="button" class="btn s tk-kode-s">${esc(d.kode)}</button></td>
+                <td><span class="tag ${kls}">${esc(lbl)}</span></td></tr>`;
+            })
+            .join("")}</tbody></table></div>`
+      : `<p class="meta">Tidak ada proyek yang cocok.</p>`;
   }
 
   function render() {

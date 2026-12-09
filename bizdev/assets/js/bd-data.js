@@ -23,7 +23,7 @@
 // =============================================================================
 (function () {
   // ---------- Pengaturan ----------
-  const VERSI_SEED = 4;
+  const VERSI_SEED = 6;
   // true = data demo ikut "bergerak" tiap minggu (lead baru, deal maju, menang/kalah, proyek selesai, meeting baru).
   // Hasilnya deterministik per nomor minggu, dan minggu yang terlewat dikejar otomatis saat halaman dibuka.
   const SEED_MINGGUAN = true;
@@ -562,6 +562,15 @@
   // Kolom meeting: [id, judul, klien, hari, mulai, selesai, tempat, tambahan]
   // Kolom klien  : [id, nama, industri, kontak, telp, email, alamat, catatan, hari "sejak"]
   function seed() {
+    try {
+      [
+        "creative_seed",
+        "creative_proyek",
+        "creative_proyek_dihapus",
+        "hris_utangpiutang",
+        "hris_anggaran",
+      ].forEach((k) => localStorage.removeItem(k));
+    } catch (e) {}
     const pic = (TIM_BD[0] || EMP[0]).id;
     const berjalan = { proyek: "berjalan", tempoHari: 30 };
     const menungguDP = { proyek: "menunggu_dp", tempoHari: 30 };
@@ -1095,7 +1104,17 @@
           ];
         if (x < pMaju) {
           if (d.tahap === "nego") {
-            if (menangMinggu < 1) {
+            if (
+              menangMinggu < 1 &&
+              !deals.some(
+                (x) =>
+                  x.tahap === "menang" &&
+                  sama(x.klien, d.klien) &&
+                  [t, tambah(t, 4)].some(
+                    (s) => s.slice(0, 7) === x.tutup.slice(0, 7),
+                  ),
+              )
+            ) {
               d.tahap = "menang";
               d.proyek = "menunggu_dp";
               d.tempoHari = TEMPO_DEFAULT;
@@ -1148,7 +1167,11 @@
         industri = p[1];
       }
       if (deals.some((d) => sama(d.klien, nama) && isAktifDeal(d))) continue;
-      const [lay, lo, hi] = pilih(r, LAYANAN),
+      const opsi = LAYANAN.filter(
+        ([l]) => !deals.some((d) => sama(d.klien, nama) && sama(d.layanan, l)),
+      );
+      if (!opsi.length) continue;
+      const [lay, lo, hi] = pilih(r, opsi),
         kontak = pilih(r, KONTAK);
       if (!klien.some((k) => sama(k.nama, nama))) {
         klien.push({
@@ -1343,6 +1366,10 @@
     const dipakai = [
       ...new Set(deals.filter((d) => d.tahap === "menang").map((d) => d.klien)),
     ];
+    const sisaLayanan = (nm) =>
+      LAYANAN_RIWAYAT.filter(
+        (l) => !deals.some((d) => sama(d.klien, nm) && sama(d.layanan, l)),
+      );
     let bi = 0;
     for (let y = MIN_YEAR; y <= TODAY.getFullYear(); y++)
       for (let m = 0; m < 12; m++) {
@@ -1351,16 +1378,30 @@
           hariBulan = new Date(y, m + 1, 0).getDate(),
           kini = y === TODAY.getFullYear() && m === TODAY.getMonth(),
           akhir = kini ? TODAY.getDate() : hariBulan,
-          n = Math.round((4 + (r() < 0.5 ? 1 : 0)) * (akhir / hariBulan));
+          n = Math.round((4 + (r() < 0.5 ? 1 : 0)) * (akhir / hariBulan)),
+          bulan = tglKey(new Date(y, m, 1)).slice(0, 7);
         for (let i = 0; i < n; i++) {
+          // klien lama yang belum punya proyek di bulan ini
+          const bisa = dipakai.filter(
+            (nm) =>
+              sisaLayanan(nm).length &&
+              !deals.some(
+                (d) =>
+                  d.tahap === "menang" &&
+                  sama(d.klien, nm) &&
+                  d.tutup.slice(0, 7) === bulan,
+              ),
+          );
           let nama;
-          if (bi < Math.min(12, baru.length) && r() < 0.65) {
+          if (bi < baru.length && (!bisa.length || (bi < 12 && r() < 0.65))) {
             const [nm, industri] = baru[bi++];
             nama = nm;
             pastikanKlien(nama, { industri, kontak: pilih(r, KONTAK) });
-          } else nama = pilih(r, dipakai);
+          } else if (bisa.length) nama = pilih(r, bisa);
+          else continue;
           if (!dipakai.includes(nama)) dipakai.push(nama);
-          const tutup = tglKey(new Date(y, m, 1 + Math.floor(r() * akhir))),
+          const layanan = pilih(r, sisaLayanan(nama)),
+            tutup = tglKey(new Date(y, m, 1 + Math.floor(r() * akhir))),
             tglSelesai = tambah(tutup, 14 + Math.floor(r() * 22)),
             selesai = tglSelesai <= hi;
           id++;
@@ -1370,7 +1411,7 @@
             kontak:
               (daftarKlien().find((k) => sama(k.nama, nama)) || {}).kontak ||
               pilih(r, KONTAK),
-            layanan: pilih(r, LAYANAN_RIWAYAT),
+            layanan,
             nilai: bulatkan(28e6 + r() * 17e6),
             tahap: "menang",
             tutup,
