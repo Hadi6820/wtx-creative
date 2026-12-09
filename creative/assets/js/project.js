@@ -29,15 +29,75 @@ function kartu(p) {
       <button class="mini" data-act="hapus" data-id="${p.id}" aria-label="Hapus proyek">✕</button></span></div></div>`;
 }
 
+// ---- Arsip: proyek selesai yang pembayarannya sudah lunas ----
+const arsipEl = document.createElement("section");
+arsipEl.className = "panel";
+arsipEl.innerHTML = `<h3>Arsip proyek</h3>
+  <label class="f" style="margin-bottom:10px">
+    <input type="search" id="cariArsip" placeholder="Cari nama klien, ID proyek, atau judul…" aria-label="Cari arsip">
+  </label>
+  <div class="meta" id="arsipN" style="margin-bottom:8px"></div>
+  <div class="scroll" id="arsipList"></div>`;
+$("#board").after(arsipEl);
+$("#cariArsip").oninput = () => render();
+
+// Mengembalikan fungsi pengecek: proyek ini sudah selesai DAN lunas?
+function cekLunas() {
+  let items = [];
+  try {
+    items = JSON.parse(localStorage.getItem("hris_utangpiutang")).items || [];
+  } catch (e) {}
+  const deals = bdDeals();
+  return (p) => {
+    const d = deals.find((x) => x.id === p.dealId);
+    if (!d || p.tahap !== "selesai") return false;
+    const dibayar = items
+      .filter((i) => i.tipe === "piutang" && i.dealId === d.id)
+      .flatMap((i) => i.bayar || [])
+      .reduce((a, b) => a + b.jumlah, 0);
+    return d.nilai > 0 && dibayar >= d.nilai;
+  };
+}
+
+function renderArsip(list) {
+  const q = $("#cariArsip").value.trim().toLowerCase();
+  const rows = list
+    .filter((p) =>
+      [p.klien, p.kode, p.judul].some((x) =>
+        String(x || "")
+          .toLowerCase()
+          .includes(q),
+      ),
+    )
+    .sort((a, b) => b.deadline.localeCompare(a.deadline));
+  $("#arsipN").textContent = rows.length + " proyek selesai & lunas";
+  $("#arsipList").innerHTML = rows.length
+    ? `<table><thead><tr><th>Nama klien</th><th>ID proyek</th><th>Proyek</th><th>Status</th></tr></thead>
+       <tbody>${rows
+         .map(
+           (
+             p,
+           ) => `<tr><td><b>${esc(p.klien)}</b></td><td>${esc(p.kode || "–")}</td>
+             <td>${esc(p.judul)}</td><td><span class="tag t-ok">Selesai &amp; lunas</span></td></tr>`,
+         )
+         .join("")}</tbody></table>`
+    : `<p class="meta" style="padding:12px">Belum ada proyek di arsip.</p>`;
+}
+
 function render() {
-  const all = proyek();
+  const lunas = cekLunas(),
+    semua = proyek(),
+    all = semua.filter((p) => !lunas(p));
   $("#board").innerHTML = TAHAP.map(([k, l]) => {
     const list = all
       .filter((p) => p.tahap === k)
       .sort((a, b) => a.deadline.localeCompare(b.deadline));
     return `<div class="kol" data-t="${k}"><h4>${l}<span>${list.length}</span></h4>${list.map(kartu).join("") || `<p class="meta">Kosong</p>`}</div>`;
   }).join("");
+  renderArsip(semua.filter(lunas));
 }
+
+window.addEventListener("storage", () => render());
 
 $("#board").onclick = (ev) => {
   const b = ev.target.closest("[data-act]");
