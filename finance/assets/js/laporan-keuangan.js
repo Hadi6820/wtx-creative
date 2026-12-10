@@ -188,28 +188,6 @@
       <p class="${Math.round(cek - k.saldoAkhir) ? "kt-neg" : "kt-ok"}">${Math.round(cek - k.saldoAkhir) ? "Tidak cocok dengan saldo Cash in Bank: " + rpS(cek) : "Cocok dengan saldo Cash in Bank per " + fmtD(parseTgl(s))}</p>
       <p class="meta">Rincian mutasi ada di halaman Kas.</p>`;
   }
-  function csvAK(jur) {
-    const [d, s] = rentang(),
-      k = KEU.arusKas(d, s, jur);
-    const rows = [
-      ["Laporan arus kas", labelPeriode()],
-      ["Saldo kas awal", k.saldoAwal],
-      ["Aktivitas operasi", ""],
-    ];
-    k.operasi.forEach((r) => rows.push(r));
-    rows.push(["Kas bersih dari operasi", k.totalOperasi]);
-    rows.push(["Aktivitas investasi", ""]);
-    k.investasi.forEach((r) => rows.push(r));
-    rows.push(["Kas bersih dari investasi", k.totalInvestasi]);
-    rows.push(["Aktivitas pendanaan", ""]);
-    k.pendanaan.forEach((r) => rows.push(r));
-    rows.push(
-      ["Kas bersih dari pendanaan", k.totalPendanaan],
-      ["Kenaikan (penurunan) kas", k.kenaikan],
-      ["Saldo kas akhir", k.saldoAkhir],
-    );
-    return [rows, "arus-kas-" + (pM < 0 ? pY : pY + "-" + pad2(pM + 1))];
-  }
 
   // ---------- Buku Besar + Neraca Saldo ----------
   function htmlBB(jur) {
@@ -361,6 +339,9 @@
       { sec: "Arus kas dari aktivitas operasi" },
       ...k.operasi.map(([l, v]) => [l, v]),
       { jml: ["Kas bersih dari operasi", k.totalOperasi] },
+      { sec: "Arus kas dari aktivitas investasi" },
+      ...k.investasi.map(([l, v]) => [l, v]),
+      { jml: ["Kas bersih dari investasi", k.totalInvestasi] },
       { sec: "Arus kas dari aktivitas pendanaan" },
       ...k.pendanaan.map(([l, v]) => [l, v]),
       { jml: ["Kas bersih dari pendanaan", k.totalPendanaan] },

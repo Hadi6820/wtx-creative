@@ -316,7 +316,8 @@
     const items = ang && Array.isArray(ang.items) ? ang.items : [];
     const pakai = ang && Array.isArray(ang.pakai) ? ang.pakai : [];
     // Tidak ada divisi "Production": data lama digabung ke Creative
-    const nd = (x) => (x === "Production" ? "Creative" : x);
+    const nd = (x) =>
+      x === "Production" ? "Creative" : x === "Umum" ? "Finance" : x;
     const ok = items.filter(
       (i) => i.status === "disetujui" && dalamPeriode(i.periode),
     );

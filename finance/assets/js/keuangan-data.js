@@ -23,14 +23,7 @@
   const MAKS_TELAT_DEMO = 30; // data demo: invoice pelanggan paling lama telat sekian hari (tidak ada tunggakan yang lebih tua dari ini)
   const PLAFON_BIAYA = 0.4; // sama dengan anggaran.js
   const PENYETUJU = ["CEO", "Head of Finance"];
-  const DIVISI = [
-    "Creative",
-    "Business Development",
-    "HR",
-    "IT",
-    "Finance",
-    "Umum",
-  ];
+  const DIVISI = ["Creative", "Business Development", "HR", "IT", "Finance"];
   const BDX = window.BD || null;
   const FIN_ID = (EMP.find((e) => /Finance/.test(e.jabatan)) || EMP[0]).id;
 
@@ -49,6 +42,10 @@
     modal: ["3-1100", "Owner's Capital"],
     pendapatan: ["4-1100", "Service Revenue"],
     pendapatanLain: ["4-2100", "Other Income"],
+    // PPN (aktif hanya jika ada PPN pada data input)
+    ppnMasukan: ["1-1400", "VAT Input (PPN Masukan)"],
+    ppnKeluaran: ["2-1200", "VAT Output (PPN Keluaran)"],
+    utangPpn: ["2-1300", "VAT Payable (Utang PPN)"],
     // Expense
     gaji: ["6-1100", "Wages & Salaries Expense"],
     pph21: ["6-1200", "PPh21 Expense"],
@@ -61,6 +58,7 @@
     penyusutan: ["6-3100", "Depreciation Expense"],
   };
   const MASA_PAKAI_BULAN = 60; // penyusutan peralatan garis lurus 5 tahun
+  const PPN_KODE = [A.ppnKeluaran[0], A.ppnMasukan[0], A.utangPpn[0]];
 
   // Pemakaian anggaran -> akun sesuai judul/kategori
   function akunBeban(judul, kategori) {
@@ -549,25 +547,16 @@
       ["Transport & akomodasi shooting luar kota", "Perjalanan"],
       ["Perizinan lokasi & retribusi shooting luar", "Lainnya"],
       ["Konsumsi kru shooting", "Operasional"],
-      ["Honor fotografer/videografer freelance", "Penggajian"],
-      ["Jasa editor freelance (kejar tayang)", "Penggajian"],
       [
         "Bahan habis pakai produksi (baterai, memory card, gaffer)",
         "Peralatan",
       ],
-      ["Lisensi musik & stock footage", "Sewa & Lisensi"],
     ],
     "Business Development": [
       ["Entertain klien", "Marketing", 1500000, 3500000],
       ["Transport meeting klien luar kota", "Perjalanan", 800000, 2500000],
       ["Pelatihan negosiasi & sales", "Pelatihan", 1500000, 3000000],
       ["Materi promosi & company profile cetak", "Marketing", 700000, 2000000],
-      [
-        "Langganan tools CRM & database prospek",
-        "Sewa & Lisensi",
-        600000,
-        1500000,
-      ],
     ],
     HR: [
       ["Pelatihan karyawan (soft skill)", "Pelatihan", 2000000, 4500000],
@@ -584,13 +573,10 @@
       ["Pemeliharaan jaringan & backup data", "Operasional", 500000, 1500000],
     ],
     Finance: [
-      ["Dana cadangan gaji & tunjangan", "Penggajian", 4000000, 8000000],
       ["Pelatihan perpajakan & akuntansi", "Pelatihan", 1500000, 3500000],
       ["Software akuntansi & e-faktur", "Sewa & Lisensi", 800000, 2000000],
       ["Jasa konsultan pajak & audit", "Lainnya", 2000000, 5000000],
       ["Biaya administrasi & transaksi", "Operasional", 300000, 900000],
-    ],
-    Umum: [
       ["Perawatan & perbaikan kecil kantor", "Operasional", 1000000, 3000000],
       [
         "Servis, pajak & BBM kendaraan operasional",
@@ -601,7 +587,6 @@
       ["ATK & perlengkapan kantor", "Operasional", 500000, 1500000],
       ["Kebersihan & pemeliharaan kantor", "Operasional", 600000, 1500000],
       ["Konsumsi & pantry kantor", "Operasional", 700000, 1800000],
-      ["Kebutuhan umum lainnya", "Lainnya", 500000, 1500000],
     ],
   };
   // Pos Creative yang hanya muncul di bulan yang ada shooting di luar (dibiayai dari anggaran divisi Creative)
@@ -629,7 +614,7 @@
     if (dv === "HR") return cari(/HR/);
     if (dv === "IT") return cari(/\bIT\b/);
     if (dv === "Finance") return cari(/Finance/);
-    return [...cari(/Finance/), ...cari(/HR Admin/)]; // Umum
+    return [];
   };
 
   function genAnggaran(ang, y, m, nBulan) {
@@ -647,7 +632,6 @@
       HR: ["Head of HR & IT Support"],
       IT: ["Head of HR & IT Support"],
       Finance: ["Head of Finance"],
-      Umum: ["Head of Finance"],
     };
     const kepalaId = (dv) =>
       (
@@ -817,21 +801,67 @@
   // 3. SEED: KAS (hanya setoran modal awal; transaksi lain dicatat manual di halaman Kas)
   // ====================================================================================================
   function genKb(kb, y, m) {
-    if (y !== MIN_YEAR || m !== 0) return;
-    const tgl = tglKey(new Date(y, 0, 2));
-    if (tgl > hariIni()) return;
-    if (
-      kb.tx.some((x) => x.jenis === "modal" && x.ket === "Setoran modal awal")
-    )
-      return;
-    kb.tx.push({
-      id: uid(),
-      oleh: FIN_ID,
-      tgl,
-      jenis: "modal",
-      jumlah: MODAL_AWAL,
-      ket: "Setoran modal awal",
+    const hiTgl = hariIni();
+    kb.seeded = kb.seeded || [];
+
+    // setoran modal awal (Januari MIN_YEAR)
+    if (y === MIN_YEAR && m === 0) {
+      const tgl = tglKey(new Date(y, 0, 2));
+      if (
+        tgl <= hiTgl &&
+        !kb.tx.some(
+          (x) => x.jenis === "modal" && x.ket === "Setoran modal awal",
+        )
+      )
+        kb.tx.push({
+          id: uid(),
+          oleh: FIN_ID,
+          tgl,
+          jenis: "modal",
+          jumlah: MODAL_AWAL,
+          ket: "Setoran modal awal",
+        });
+    }
+
+    // Petty Cash: isi tiap bulan dari Cash in Bank + pengeluaran kecil
+    const tambah = (id, tx) => {
+      if (kb.seeded.includes(id) || tx.tgl > hiTgl) return;
+      kb.seeded.push(id);
+      kb.tx.push({ id: uid(), oleh: FIN_ID, ...tx });
+    };
+    const key = perKey(y, m),
+      r = rng(y * 991 + m * 53 + 777),
+      isi = bulatK(1000000 + r() * 500000, 50000),
+      POS = [
+        ["Parkir & BBM kurir antar produk", 40000, 120000],
+        ["Materai & fotokopi dokumen", 25000, 90000],
+        ["Galon air & konsumsi kecil", 40000, 110000],
+        ["Ongkir paket sampel klien", 30000, 150000],
+        ["Perlengkapan kebersihan studio", 50000, 160000],
+        ["Print & jilid proposal", 40000, 140000],
+        ["Tinta spidol & ATK kecil", 20000, 80000],
+      ];
+    tambah("kk-" + key + "-isi", {
+      tgl: tglKey(new Date(y, m, 3)),
+      jenis: "kaskecil",
+      jumlah: isi,
+      ket: "Isi Petty Cash " + BLN[m] + " " + y,
     });
+    let sisa = Math.round(isi * 0.9);
+    const n = 4 + Math.floor(r() * 3);
+    for (let i = 0; i < n; i++) {
+      const [ket, lo, hi] = pil(r, POS),
+        jml = bulatK(lo + r() * (hi - lo), 5000),
+        hari = 4 + Math.floor(r() * (hariDlm(y, m) - 3));
+      if (jml > sisa) break;
+      sisa -= jml;
+      tambah("kk-" + key + "-" + i, {
+        tgl: tglKey(new Date(y, m, hari)),
+        jenis: "beban_kaskecil",
+        jumlah: jml,
+        ket,
+      });
+    }
   }
 
   // ====================================================================================================
@@ -885,7 +915,8 @@
       ang = ambil("anggaran"),
       out = [];
     (up.items || []).forEach((it) => {
-      const dok = it.no ? " · " + it.no : "";
+      const dok = it.no ? " · " + it.no : "",
+        ppn = Math.min(Math.max(0, it.ppn || 0), it.jumlah);
       if (it.tipe === "piutang") {
         out.push(
           entri(
@@ -894,8 +925,12 @@
             "Piutang",
             "Tagihan pelanggan",
             "operasi",
-            "Invoice" + dok + " · " + it.pihak,
-            [B(A.piutang, it.jumlah, 0), B(A.pendapatan, 0, it.jumlah)],
+            "Invoice" + dok + " · " + it.pihak + (ppn ? " (termasuk PPN)" : ""),
+            [
+              B(A.piutang, it.jumlah, 0),
+              B(A.pendapatan, 0, it.jumlah - ppn),
+              B(A.ppnKeluaran, 0, ppn),
+            ].filter((b) => b.d || b.k),
           ),
         );
         (it.bayar || []).forEach((p) =>
@@ -922,8 +957,13 @@
             "Tagihan " +
               it.pihak +
               dok +
-              (it.proyekKlien ? " · proyek " + it.proyekKlien : ""),
-            [B(A.operasional, it.jumlah, 0), B(A.utang, 0, it.jumlah)],
+              (it.proyekKlien ? " · proyek " + it.proyekKlien : "") +
+              (ppn ? " (termasuk PPN)" : ""),
+            [
+              B(A.operasional, it.jumlah - ppn, 0),
+              B(A.ppnMasukan, ppn, 0),
+              B(A.utang, 0, it.jumlah),
+            ].filter((b) => b.d || b.k),
           ),
         );
         (it.bayar || []).forEach((p) =>
@@ -982,6 +1022,46 @@
     return out;
   }
 
+  // Rekap PPN tiap akhir bulan: PPN Keluaran dan PPN Masukan ditutup ke Utang PPN.
+  // Hanya terbentuk jika ada tagihan/invoice ber-PPN pada bulan itu.
+  function susunPpn() {
+    const up = ambil("utangpiutang"),
+      per = {};
+    (up.items || []).forEach((it) => {
+      if (!(it.ppn > 0)) return;
+      const k = it.tgl.slice(0, 7),
+        x = (per[k] = per[k] || { o: 0, i: 0 });
+      if (it.tipe === "piutang") x.o += it.ppn;
+      else if (it.tipe === "utang") x.i += it.ppn;
+    });
+    const out = [];
+    Object.keys(per)
+      .sort()
+      .forEach((k) => {
+        const [y, m] = k.split("-").map(Number),
+          akhir = tglKey(new Date(y, m, 0)); // hari terakhir bulan tsb
+        if (akhir > hariIni()) return; // bulan berjalan belum direkap
+        const { o, i } = per[k],
+          net = o - i;
+        out.push(
+          entri(
+            akhir,
+            "ppn:" + k,
+            "PPN",
+            "Rekap PPN",
+            "operasi",
+            "Rekap PPN " + BLN[m - 1] + " " + y,
+            [
+              B(A.ppnKeluaran, o, 0),
+              B(A.ppnMasukan, 0, i),
+              net > 0 ? B(A.utangPpn, 0, net) : B(A.utangPpn, -net, 0),
+            ].filter((b) => b.d || b.k),
+          ),
+        );
+      });
+    return out;
+  }
+
   // Transaksi manual di halaman Kas -> [debit, kredit, kategori, grup]
   const KB_AKUN = {
     modal: [A.kas, A.modal, "Setoran modal", "pendanaan"],
@@ -1001,7 +1081,9 @@
     ],
     perlengkapan: [A.perlengkapan, A.kas, "Pembelian Supplies", "operasi"],
     peralatan: [A.peralatan, A.kas, "Pembelian Equipment", "investasi"],
+    setor_ppn: [A.utangPpn, A.kas, "Setor PPN", "operasi"],
   };
+
   function susunKb() {
     const kb = ambil("kasbank");
     return (kb.tx || [])
@@ -1047,12 +1129,12 @@
   }
 
   function jurnal() {
-    const semua = [...susunDasar(), ...susunKb(), ...susunPenyusutan()].map(
-      (e, i) => ({
-        ...e,
-        urut: i,
-      }),
-    );
+    const semua = [
+      ...susunDasar(),
+      ...susunPpn(),
+      ...susunKb(),
+      ...susunPenyusutan(),
+    ].map((e, i) => ({ ...e, urut: i }));
     semua.sort((a, b) => a.tgl.localeCompare(b.tgl) || a.urut - b.urut);
     const cnt = {};
     semua.forEach((e) => {
@@ -1063,6 +1145,7 @@
     });
     return semua;
   }
+
   const grupBulan = (jur = jurnal()) => {
     const g = {};
     jur.forEach((e) =>
@@ -1130,10 +1213,15 @@
       [A.kasKecil[1], sal(A.kasKecil)],
       [A.piutang[1], sal(A.piutang)],
       [A.perlengkapan[1], sal(A.perlengkapan)],
+      [A.ppnMasukan[1], sal(A.ppnMasukan)],
       [A.peralatan[1], sal(A.peralatan)],
       [A.akumPeralatan[1], sal(A.akumPeralatan)], // negatif (pengurang aset)
     ];
-    const liab = [[A.utang[1], kre(A.utang)]];
+    const liab = [
+      [A.utang[1], kre(A.utang)],
+      [A.ppnKeluaran[1], kre(A.ppnKeluaran)],
+      [A.utangPpn[1], kre(A.utangPpn)],
+    ];
     const ekuitas = [
       [A.modal[1], kre(A.modal)],
       ["Laba ditahan (tahun sebelumnya)", lrAll - lrIni],
@@ -1242,12 +1330,13 @@
   }
 
   // Mutasi akun Kas (satu-satunya akun kas)
-  function mutasiKas(dari, sampai, jur = jurnal()) {
+  // Mutasi satu akun kas (bawaan: Cash in Bank; isi akun = A.kasKecil untuk Petty Cash)
+  function mutasiKas(dari, sampai, jur = jurnal(), akun = A.kas) {
     let awal = 0;
     const rows = [];
     jur.forEach((e) =>
       e.baris.forEach((b) => {
-        if (b.a !== A.kas) return;
+        if (b.a !== akun) return;
         if (dari && e.tgl < dari) awal += b.d - b.k;
         else if (!sampai || e.tgl <= sampai)
           rows.push({
@@ -1274,8 +1363,8 @@
       saldoAkhir: s,
     };
   }
-  const saldoKas = (sampai, jur = jurnal()) =>
-    mutasiKas(null, sampai, jur).saldoAkhir;
+  const saldoKas = (sampai, jur = jurnal(), akun = A.kas) =>
+    mutasiKas(null, sampai, jur, akun).saldoAkhir;
 
   // Estimasi beban gaji bulan berjalan yang belum dicatat (slip belum dibayar) pada rentang tanggal
   function gajiBelumDicatat(dari, sampai) {
@@ -1302,6 +1391,17 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  // Data anggaran lama: divisi Umum dilebur ke Finance, dan pos "dana cadangan gaji" dihapus (gaji sudah dijurnal dari slip)
+  function rapikanAnggaran(ang) {
+    const JUDUL_GAJI = "Dana cadangan gaji & tunjangan";
+    ang.items.forEach((i) => {
+      if (i.divisi === "Umum") i.divisi = "Finance";
+    });
+    ang.items = ang.items.filter((i) => i.judul !== JUDUL_GAJI);
+    const ids = new Set(ang.items.map((i) => i.id));
+    ang.pakai = ang.pakai.filter((p) => ids.has(p.aid));
   }
 
   // ====================================================================================================
@@ -1343,6 +1443,8 @@
           tandai(ang, y, m);
         }
       });
+    rapikanAnggaran(ang);
+    store.set("anggaran", ang);
     store.set("anggaran", ang);
     try {
       localStorage.removeItem("hris_reimburse"); // sisa data sistem reimbursement yang sudah dihapus
@@ -1364,6 +1466,7 @@
     DIVISI,
     akunBeban,
     MASA_PAKAI_BULAN,
+    PPN_KODE,
     KB_AKUN,
     SEMUA_AKUN,
     jenisAkun,

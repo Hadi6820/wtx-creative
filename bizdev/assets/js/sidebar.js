@@ -19,6 +19,7 @@ const ME = (
 const NAV = [
   ["dashboard", "Dashboard", "bizdev/dashboard.html", "grid"],
   ["anggaran", "Anggaran", "bizdev/anggaran.html", "cashmove"],
+  ["pricelist", "Master pricelist", "bizdev/pricelist.html", "price"],
   ["pipeline", "Pipeline klien", "bizdev/pipeline.html", "pipeline"],
   ["klien", "Daftar klien", "bizdev/klien.html", "klien"],
   ["tracking", "Tracking proyek", "bizdev/tracking.html", "track"],
@@ -35,6 +36,8 @@ const ICON = {
   grid: `<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>`,
   cashmove:
     '<path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M7 15h-3a1 1 0 0 1 -1 -1v-8a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v3" /><path d="M12 19h-4a1 1 0 0 1 -1 -1v-8a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v2.5" /><path d="M15.92 13.437a2 2 0 1 0 -2.472 2.486" /><path d="M16 19h6" /><path d="M19 16l3 3l-3 3" />',
+  price:
+    '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
   pipeline: `<path d="M3 4h18l-7 8v6l-4 2v-8z"/>`,
   klien: `<path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.9"/>`,
   track:

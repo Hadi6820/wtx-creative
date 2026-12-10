@@ -292,6 +292,58 @@
   panelKlien.innerHTML = `<div class="kb-head"><h3>Proyek klien dari pipeline BD</h3><small class="meta" id="kbRingkas"></small></div><div id="kbBody" class="fx-scroll"></div><p class="kb-note" id="kbNote"></p>`;
   $("#stats").insertAdjacentElement("afterend", panelKlien);
   if (BDX) BDX.pasangGayaKeuangan();
+  // ---------- Akun PPN (tombol tampil / sembunyi) ----------
+  const PPN_AKUN = [
+    ["ppnKeluaran", "Income · dipungut dari pelanggan"],
+    ["ppnMasukan", "Outcome · dibayar ke vendor"],
+    ["utangPpn", "Payable · selisih disetor ke negara"],
+  ];
+  let ppnTampil = store.get("ppn_tampil", false);
+
+  const panelPpn = document.createElement("section");
+  panelPpn.className = "panel";
+  panelPpn.id = "panelPpn";
+  panelPpn.innerHTML = `<div class="kb-head"><h3>Akun PPN</h3><small class="meta" id="ppnRingkas"></small></div><div id="ppnBody"></div>`;
+  $("#stats").insertAdjacentElement("afterend", panelPpn);
+
+  const btnPpn = document.createElement("button");
+  btnPpn.className = "fx-btn";
+  btnPpn.type = "button";
+  btnPpn.id = "btnPpn";
+  $("#btnUtang").parentNode.insertBefore(btnPpn, $("#btnUtang"));
+  btnPpn.onclick = () => {
+    ppnTampil = !ppnTampil;
+    store.set("ppn_tampil", ppnTampil);
+    renderPpn();
+  };
+
+  function renderPpn() {
+    panelPpn.hidden = !ppnTampil;
+    btnPpn.textContent = ppnTampil
+      ? "Sembunyikan akun PPN"
+      : "Tampilkan akun PPN";
+    btnPpn.setAttribute("aria-pressed", String(ppnTampil));
+    if (!ppnTampil || typeof KEU === "undefined") return;
+    const ber = db.items.filter((i) => i.ppn > 0),
+      nPi = ber.filter((i) => i.tipe === "piutang").length,
+      nUt = ber.filter((i) => i.tipe === "utang").length;
+    $("#ppnRingkas").textContent =
+      nPi + " invoice dan " + nUt + " tagihan ber-PPN · per " + fmtD(TODAY);
+    if (!ber.length) {
+      $("#ppnBody").innerHTML =
+        `<p class="meta">Belum ada data ber-PPN. Centang “Kenakan PPN ${PPN_PERSEN}%” saat membuat invoice, atau “sudah termasuk PPN” saat mencatat utang. Akun PPN baru terisi setelah itu.</p>`;
+      return;
+    }
+    const tb = KEU.neracaSaldo(tglKey(TODAY));
+    $("#ppnBody").innerHTML = `<div class="kt-wrap"><table class="kt-tbl">
+      <thead><tr><th>Kode</th><th>Akun</th><th>Jenis</th><th>Saldo normal</th><th class="n">Debit</th><th class="n">Kredit</th><th class="n">Saldo</th></tr></thead>
+      <tbody>${PPN_AKUN.map(([k, jenis]) => {
+        const a = KEU.A[k],
+          r = tb.find((x) => x.kode === a[0]) || { d: 0, k: 0, saldo: 0 };
+        return `<tr><td>${a[0]}</td><td>${esc(a[1])}</td><td>${jenis}</td><td>${KEU.sisiNormal(a[0]) === "d" ? "Debit" : "Kredit"}</td><td class="n">${rp(r.d)}</td><td class="n">${rp(r.k)}</td><td class="n">${rpS(r.saldo)}</td></tr>`;
+      }).join("")}</tbody></table></div>
+      <p class="meta">PPN Keluaran dan PPN Masukan direkap otomatis ke Utang PPN tiap akhir bulan. Setoran ke negara dicatat di halaman Kas (jenis “Setor PPN”).</p>`;
+  }
 
   function renderKlien() {
     if (!BDX) {
@@ -362,6 +414,7 @@
 
   function renderAll() {
     renderStats();
+    renderPpn();
     renderKlien();
     renderList();
     renderAging();
@@ -442,6 +495,17 @@
     tujuan.parentNode.insertBefore(lbl, tujuan);
   }
 
+  // Sisipkan pilihan "termasuk PPN" (untuk utang) ke form; HTML halaman tidak perlu diubah
+  function pasangFieldPpn() {
+    if ($("#fPpn")) return;
+    const lbl = document.createElement("label");
+    lbl.className = "fx-f w";
+    lbl.id = "lblPpn";
+    lbl.innerHTML = `PPN<span style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="fPpn"> Jumlah tagihan sudah termasuk PPN ${PPN_PERSEN}% (dicatat sebagai PPN Masukan)</span>`;
+    const tujuan = $("#fJumlah").closest("label") || $("#fJumlah");
+    tujuan.insertAdjacentElement("afterend", lbl);
+  }
+
   function bukaForm(tipe, it) {
     if (tipe === "piutang" && (!it || it.inv)) return bukaInvoice(it); // piutang baru / invoice buatan sendiri
     editId = it ? it.id : null;
@@ -486,6 +550,10 @@
         .join("");
     $("#fProyek").value = it && it.proyekId ? String(it.proyekId) : "";
     $("#lblProyek").style.display = tipeBaru === "utang" ? "" : "none";
+    pasangFieldPpn();
+    $("#fPpn").checked = !!(it && it.tipe === "utang" && it.ppn > 0);
+    $("#lblPpn").style.display =
+      tipeBaru === "utang" && !terhubung ? "" : "none";
     $("#frmErr").textContent = "";
     $("#dlgForm").showModal();
     $("#fPihak").focus();
@@ -523,6 +591,10 @@
       data.proyekId = pid;
       data.proyekKlien =
         pid && BDX ? (BDX.dealById(pid) || {}).klien || "" : "";
+      // PPN Masukan = bagian PPN dari jumlah yang sudah termasuk PPN
+      data.ppn = $("#fPpn").checked
+        ? Math.round((jumlah * PPN_PERSEN) / (100 + PPN_PERSEN))
+        : 0;
     }
     const it = editId && db.items.find((x) => x.id === editId);
     const dobel = cekDobel(tipeBaru, data, editId);
@@ -641,7 +713,7 @@
         <label class="fx-f">Tanggal terbit<input class="fx-in" id="ivTgl" type="date" required></label>
         <label class="fx-f">Jatuh tempo<input class="fx-in" id="ivTempo" type="date" required></label>
         <label class="fx-f">Diskon (Rp)<input class="fx-in" id="ivDiskon" type="number" min="0" step="1000" value="0"></label>
-        <label class="fx-f" hidden><span><input type="checkbox" id="ivPpn"></span></label>
+        <label class="fx-f">PPN<span style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="ivPpn"> Kenakan PPN ${PPN_PERSEN}%</span></label>
       </div>
       <div class="fx-sec"><h4>Rincian</h4><div id="ivLines"></div>
         <button class="fx-btn s" type="button" id="ivTambah">+ Tambah baris</button></div>
@@ -708,8 +780,9 @@
   function hitungInv() {
     const x = bacaInv();
     $("#ivTotal").innerHTML =
-      `<div><span>Subtotal</span><b>${rp(x.subtotal)}</b></div>
-      <div><span>Diskon + PPN</span><b>${rp(x.ppn - x.diskon)}</b></div><div><span>Total tagihan</span><b>${rp(x.total)}</b></div>`;
+      `<div><span>Subtotal (setelah diskon)</span><b>${rp(x.subtotal - x.diskon)}</b></div>
+      <div><span>PPN ${PPN_PERSEN}%</span><b>${x.ppn ? rp(x.ppn) : "—"}</b></div>
+      <div><span>Total tagihan</span><b>${rp(x.total)}</b></div>`;
   }
 
   function bukaInvoice(it) {

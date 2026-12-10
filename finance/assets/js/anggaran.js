@@ -29,14 +29,7 @@
 (() => {
   // ---------- Pengaturan (ubah di sini) ----------
   const KEY = "anggaran";
-  const DIVISI = [
-    "Creative",
-    "Business Development",
-    "HR",
-    "IT",
-    "Finance",
-    "Umum",
-  ];
+  const DIVISI = ["Creative", "Business Development", "HR", "IT", "Finance"];
   const KATEGORI = [
     "Operasional",
     "Peralatan",
@@ -57,7 +50,6 @@
     HR: ["Head of HR & IT Support"],
     IT: ["Head of HR & IT Support"],
     Finance: ["Head of Finance"],
-    Umum: ["Head of Finance"],
   };
   // false = staf tidak boleh menyetujui pengajuannya sendiri. Kepala divisi selalu boleh (tanggung jawab divisi).
   const BOLEH_SETUJUI_SENDIRI = false;
@@ -66,13 +58,13 @@
   const IT_BOLEH_SETUJUI_SENDIRI = true;
   const BATAS_WASPADA = 80; // % penggunaan yang mulai ditandai kuning
   // Pagu anggaran bulanan per divisi (Rp). Nilai di bawah masih contoh: sesuaikan dengan kebijakan perusahaan.
+  // Pagu anggaran bulanan per divisi (Rp). Gaji pegawai TIDAK termasuk: dipantau terpisah (panel "Gaji & tunjangan").
   const PAGU_BULANAN = {
-    Creative: 5000000,
-    "Business Development": 6000000,
-    HR: 8000000,
-    IT: 7000000,
-    Finance: 10000000,
-    Umum: 7000000,
+    Creative: 30000000, // sewa area shooting, memori, transport lokasi, dll
+    "Business Development": 30000000, // marketing, meeting klien, transportasi, dll
+    HR: 15000000, // HR + IT = 25.000.000
+    IT: 10000000,
+    Finance: 15000000, // operasional Finance + kebutuhan umum kantor
   };
   const PLAFON_BIAYA = 0.4; // plafon biaya produksi proyek = 40% dari nilai kontrak
   const BDX = window.BD || null; // null = bd-data.js belum dimuat -> tidak ada sinkron
@@ -168,8 +160,7 @@
     if (/Business/.test(jabatan)) return "Business Development";
     if (/HR/.test(jabatan)) return "HR";
     if (/\bIT\b/.test(jabatan)) return "IT";
-    if (/Finance/.test(jabatan)) return "Finance";
-    return "Umum";
+    return "Finance"; // Finance, CEO, dan lainnya
   };
   // Pengguna yang sedang login: dicocokkan dari getCurrentUser() (auth.js) ke EMP lewat NIK, lalu nama.
   // Tidak ada fallback ke pegawai lain: jika akun tidak ada di EMP, halaman hanya bisa dilihat (tidak bisa mengajukan).
@@ -546,6 +537,7 @@
     renderStats();
     renderList();
     renderDivisi();
+    renderGaji();
     if (curId && $("#dlgDet").open) renderDetail();
   }
 
@@ -1297,6 +1289,55 @@
     if (bolehAturPagu)
       buat("btnPagu", "Atur anggaran divisi", pasangDialogPagu());
     buat("btnJurnal", "Unduh Excel", unduhJurnal);
+  }
+
+  // ---------- Panel gaji (dipantau terpisah, tidak ikut pagu divisi) ----------
+  // Hanya di halaman Finance (data-panel-divisi="semua"). Angka diambil dari slip gaji, sama dengan yang masuk jurnal.
+  let panelGaji = null;
+  if (PANEL_SEMUA && typeof KEU !== "undefined" && $("#divChart")) {
+    panelGaji = document.createElement("section");
+    panelGaji.className = "panel";
+    panelGaji.innerHTML = `<h3>Gaji &amp; tunjangan</h3><div class="meta" id="gajiSub" style="margin:-8px 0 8px"></div><div id="gajiBody"></div>`;
+    $("#divChart")
+      .closest("section")
+      .insertAdjacentElement("afterend", panelGaji);
+  }
+
+  function renderGaji() {
+    if (!panelGaji) return;
+    const label = pM < 0 ? "Tahun " + pY : BLN[pM] + " " + pY;
+    const rows = KEU.bulanSeed()
+      .filter(([y, m]) => y === pY && (pM < 0 || m === pM))
+      .map(([y, m]) => ({
+        y,
+        m,
+        g: KEU.gajiBulan(y, m),
+        st: statusSlip(y, m).st,
+      }));
+    const tot = rows.reduce((a, r) => a + r.g.beban, 0),
+      pph = rows.reduce((a, r) => a + (r.g.pph || 0), 0);
+    $("#gajiSub").textContent =
+      label +
+      " · dicatat otomatis ke jurnal saat slip dibayar (tgl 30), tidak memakai pagu divisi";
+    const tag = (st) =>
+      st === "dibayar"
+        ? `<span class="tag t-ok">Sudah dibayar</span>`
+        : st === "terbit"
+          ? `<span class="tag t-warn">Slip terbit · estimasi</span>`
+          : `<span class="tag t-acc">Belum terbit · estimasi</span>`;
+    $("#gajiBody").innerHTML = rows.length
+      ? `<div class="fx-kv" style="grid-template-columns:1fr 1fr">
+          <div><span>Beban gaji</span><b>${rp(tot)}</b></div>
+          <div><span>Termasuk PPh 21</span><b>${rp(pph)}</b></div>
+        </div>
+        <div class="fx-scroll s">${rows
+          .map(({ y, m, g, st }) => {
+            const p = g.pph || 0;
+            return `<div class="fx-div"><div class="top2"><b>${BLN[m]} ${y}</b><small>${rp(g.beban)}</small></div>
+              <small class="meta" style="display:block;margin-bottom:4px">Wages ${rp(g.beban - p)} · PPh 21 ${rp(p)} · diterima pegawai ${rp(g.bersih)}</small>${tag(st)}</div>`;
+          })
+          .join("")}</div>`
+      : `<p class="meta">Belum ada slip gaji pada periode ini.</p>`;
   }
 
   // ---------- Pasang event & mulai ----------

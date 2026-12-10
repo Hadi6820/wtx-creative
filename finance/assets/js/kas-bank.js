@@ -1,11 +1,15 @@
-// Halaman Kas: saldo kas, mutasi dari jurnal, transaksi manual, dan pencocokan dengan hitungan uang fisik.
-// Urutan script: payroll.js, auth.js, sidebar.js, hris.js, bd-data.js, keuangan-data.js, kas-bank.js
-// Memakai dari file lain: TODAY, BLN, MIN_YEAR, rp(), fmtD(), $() · store, esc(), pad2(), tglKey(), parseTgl() · KEU (keuangan-data.js)
-// Data tambahan di localStorage (kunci "hris_kasbank"): transaksi manual/seed (tx), tanda cocok (cocok), hasil hitung fisik kas (opname).
-// Hanya ada SATU akun kas (tidak ada rekening bank). Mutasi = baris akun Kas (1-1100) pada jurnal, jadi pembayaran utang/piutang,
-// pemakaian anggaran, dan gaji otomatis muncul di sini. Transaksi manual hanya untuk hal di luar itu.
+// Halaman Kas: saldo, mutasi dari jurnal, transaksi manual, dan pencocokan dengan hitungan uang fisik.
+// Ada dua akun: Cash in Bank dan Petty Cash (tab di atas). Mutasi = baris akun tsb pada jurnal, jadi pembayaran
+// utang/piutang, pemakaian anggaran, dan gaji otomatis muncul di Cash in Bank. Transaksi manual hanya untuk hal di luar itu.
+// Isi Petty Cash = uang keluar dari Cash in Bank dan masuk ke Petty Cash (muncul di kedua tab).
+// Urutan script: payroll.js, auth.js, ekspor.js, sidebar.js, hris.js, bd-data.js, keuangan-data.js, kas-bank.js
+// Data tambahan di localStorage (kunci "hris_kasbank"): transaksi manual (tx), tanda cocok (cocok), hitung fisik per akun (opname).
 (() => {
   const KEY = "kasbank";
+  const AKUN = {
+    kas: { nama: "Cash in Bank", akun: KEU.A.kas, awalan: "" },
+    kaskecil: { nama: "Petty Cash", akun: KEU.A.kasKecil, awalan: "kk|" },
+  };
   const JENIS = {
     modal: "Setoran modal",
     pendapatan: "Pendapatan lain-lain",
@@ -19,8 +23,10 @@
     peralatan: "Beli Equipment",
     kaskecil: "Isi Petty Cash (dari Cash in Bank)",
     beban_kaskecil: "Operating expense dari Petty Cash",
+    setor_ppn: "Setor PPN (bayar Utang PPN)",
   };
-  const MASUK = ["modal", "pendapatan"]; // jenis yang menambah kas
+  const MASUK = ["modal", "pendapatan"]; // jenis yang menambah Cash in Bank
+  const DARI_KASKECIL = ["beban_kaskecil"]; // jenis yang memakai uang Petty Cash
   const uid = () =>
     Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const rpS = (n) => (n < 0 ? "−" : "") + rp(Math.abs(n));
@@ -30,20 +36,48 @@
   let kb = store.get(KEY, null);
   const simpan = () => store.set(KEY, kb);
   if (!kb || !Array.isArray(kb.tx)) {
-    kb = { ver: VERSI, tx: [], cocok: {}, opname: null };
+    kb = { ver: VERSI, tx: [], cocok: {}, opname: {} };
     simpan();
   }
   kb.cocok = kb.cocok || {};
-  kb.opname = kb.opname || null;
+  // data hitung fisik lama (satu akun) dipindah ke Cash in Bank
+  if (kb.opname && ("tgl" in kb.opname || "saldo" in kb.opname))
+    kb.opname = { kas: kb.opname };
+  kb.opname = kb.opname || {};
 
-  let pY = TODAY.getFullYear(),
+  let tab = "kas",
+    pY = TODAY.getFullYear(),
     pM = TODAY.getMonth(); // -1 = semua bulan
 
+  const AK = () => AKUN[tab];
+  const kunciCocok = (r) => AK().awalan + r.ref; // kunci tanda cocok per akun
   const rentang = () => {
     if (pM < 0) return [pY + "-01-01", pY + "-12-31"];
     return [tglKey(new Date(pY, pM, 1)), tglKey(new Date(pY, pM + 1, 0))];
   };
   const labelPeriode = () => (pM < 0 ? "Tahun " + pY : BLN[pM] + " " + pY);
+
+  // Tab akun disisipkan lewat JS (HTML halaman tidak perlu diubah)
+  const tools = document.querySelector(".fx-tools");
+  const tabAkun = document.createElement("div");
+  tabAkun.className = "tabs";
+  tabAkun.id = "tabAkun";
+  if (tools) tools.appendChild(tabAkun);
+
+  const judulPanel = (sel, teks) => {
+    const s = $(sel) && $(sel).closest("section"),
+      h = s && s.querySelector("h3");
+    if (h) h.textContent = teks;
+  };
+
+  function renderTabs() {
+    tabAkun.innerHTML = Object.entries(AKUN)
+      .map(
+        ([k, a]) =>
+          `<button class="chip" data-tabakun="${k}" aria-pressed="${k === tab}">${a.nama}</button>`,
+      )
+      .join("");
+  }
 
   function renderPicker(jur) {
     const tahunData = jur.map((e) => +e.tgl.slice(0, 4));
@@ -63,21 +97,27 @@
 
   function renderStats(jur) {
     const hi = tglKey(TODAY),
-      [dari, sampai] = rentang();
-    const saldo = KEU.saldoKas(hi, jur),
-      m = KEU.mutasiKas(dari, sampai, jur);
+      [dari, sampai] = rentang(),
+      a = AK();
+    const saldo = KEU.saldoKas(hi, jur, a.akun),
+      total =
+        KEU.saldoKas(hi, jur, KEU.A.kas) +
+        KEU.saldoKas(hi, jur, KEU.A.kasKecil),
+      m = KEU.mutasiKas(dari, sampai, jur, a.akun);
     const label = labelPeriode();
-    $("#sub").textContent = "Saldo, mutasi, dan hitung fisik kas · " + label;
+    $("#sub").textContent =
+      "Saldo, mutasi, dan hitung fisik " + a.nama + " · " + label;
     const items = [
-      ["Saldo kas", "var(--acc)", rpS(saldo), "Saldo per hari ini"],
-      ["Kas masuk", "var(--ok)", rp(m.masuk), label],
-      ["Kas keluar", "var(--bad)", rp(m.keluar), label],
+      ["Saldo " + a.nama, "var(--acc)", rpS(saldo), "Saldo per hari ini"],
+      ["Masuk", "var(--ok)", rp(m.masuk), label],
+      ["Keluar", "var(--bad)", rp(m.keluar), label],
       [
         "Mutasi bersih",
         m.masuk - m.keluar < 0 ? "var(--bad)" : "var(--warn)",
         rpS(m.masuk - m.keluar),
         "Masuk dikurangi keluar",
       ],
+      ["Total kas", "var(--hi)", rpS(total), "Cash in Bank + Petty Cash"],
     ];
     $("#stats").innerHTML = items
       .map(
@@ -89,11 +129,14 @@
 
   function renderMutasi(jur) {
     const [dari, sampai] = rentang(),
-      m = KEU.mutasiKas(dari, sampai, jur);
-    const cocok = (r) => !!kb.cocok[r.ref];
+      a = AK(),
+      m = KEU.mutasiKas(dari, sampai, jur, a.akun);
+    const cocok = (r) => !!kb.cocok[kunciCocok(r)];
     const nCocok = m.rows.filter(cocok).length;
+    judulPanel("#mutasi", "Mutasi " + a.nama);
     $("#mutN").textContent =
-      "Kas · " +
+      a.nama +
+      " · " +
       labelPeriode() +
       " · " +
       m.rows.length +
@@ -112,7 +155,7 @@
                 r,
               ) => `<tr><td>${fmtD(parseTgl(r.tgl))}</td><td>${r.no}</td><td class="ket">${esc(r.ket)}<br><small class="meta">${esc(r.sumber)}</small></td>
             <td class="n">${v(r.masuk)}</td><td class="n">${v(r.keluar)}</td><td class="n">${rpS(r.saldo)}</td>
-            <td><input type="checkbox" data-cocok="${esc(r.ref)}"${cocok(r) ? " checked" : ""} aria-label="Sudah dicocokkan"></td>
+            <td><input type="checkbox" data-cocok="${esc(kunciCocok(r))}"${cocok(r) ? " checked" : ""} aria-label="Sudah dicocokkan"></td>
             <td>${r.ref.startsWith("k:") ? `<button class="fx-btn s d" data-hapus="${esc(r.ref.slice(2))}">Hapus</button>` : ""}</td></tr>`,
             )
             .join("") ||
@@ -124,11 +167,13 @@
   }
 
   function renderRekon(jur) {
-    const k = kb.opname || { tgl: tglKey(TODAY), saldo: "" };
-    const saldoBuku = k.tgl ? KEU.saldoKas(k.tgl, jur) : 0;
+    const a = AK(),
+      k = kb.opname[tab] || { tgl: tglKey(TODAY), saldo: "" };
+    const saldoBuku = k.tgl ? KEU.saldoKas(k.tgl, jur, a.akun) : 0;
     const selisih = k.saldo === "" ? null : Math.round(+k.saldo - saldoBuku);
+    judulPanel("#rekon", "Hitung fisik " + a.nama);
     $("#rekon").innerHTML = `
-      <div class="meta" style="margin:-8px 0 10px">Cocokkan saldo kas di pembukuan dengan hitungan uang tunai yang ada.</div>
+      <div class="meta" style="margin:-8px 0 10px">Cocokkan saldo ${a.nama} di pembukuan dengan hitungan uang tunai yang ada.</div>
       <div class="fx-inline" style="grid-template-columns:150px 1fr auto">
         <label class="fx-f">Per tanggal<input class="fx-in" id="rkTgl" type="date" max="${tglKey(TODAY)}" value="${k.tgl}"></label>
         <label class="fx-f">Saldo menurut hitungan fisik (Rp)<input class="fx-in" id="rkSaldo" type="number" step="1" value="${k.saldo}"></label>
@@ -144,6 +189,7 @@
 
   function renderAll() {
     const jur = KEU.jurnal();
+    renderTabs();
     renderPicker(jur);
     renderStats(jur);
     renderMutasi(jur);
@@ -155,6 +201,8 @@
     $("#kJenis").innerHTML = Object.entries(JENIS)
       .map(([k, l]) => `<option value="${k}">${l}</option>`)
       .join("");
+    // di tab Petty Cash, pilihan awal = pengeluaran dari Petty Cash
+    if (tab === "kaskecil") $("#kJenis").value = "beban_kaskecil";
     $("#kTgl").value = tglKey(TODAY);
     $("#kTgl").max = tglKey(TODAY);
     $("#kJumlah").value = "";
@@ -171,13 +219,19 @@
     if (!tgl || tgl > tglKey(TODAY))
       return err("Tanggal tidak boleh di masa depan.");
     if (!(jumlah > 0)) return err("Jumlah harus lebih dari 0.");
-    if (
-      !MASUK.includes(jenis) &&
-      jenis !== "beban_kaskecil" &&
-      KEU.saldoKas(tgl) < jumlah &&
-      !confirm("Saldo kas pada tanggal itu tidak cukup. Tetap simpan?")
-    )
-      return;
+    if (!MASUK.includes(jenis)) {
+      // uang keluar: cek saldo akun yang dipakai (Petty Cash atau Cash in Bank)
+      const pakaiKecil = DARI_KASKECIL.includes(jenis),
+        akunPakai = pakaiKecil ? KEU.A.kasKecil : KEU.A.kas,
+        namaPakai = pakaiKecil ? "Petty Cash" : "Cash in Bank";
+      if (
+        KEU.saldoKas(tgl, undefined, akunPakai) < jumlah &&
+        !confirm(
+          "Saldo " + namaPakai + " pada tanggal itu tidak cukup. Tetap simpan?",
+        )
+      )
+        return;
+    }
     kb.tx.push({
       id: uid(),
       tgl,
@@ -196,7 +250,8 @@
     if (typeof EKSPOR === "undefined")
       return alert("ekspor.js belum dimuat di halaman ini.");
     const [dari, sampai] = rentang(),
-      m = KEU.mutasiKas(dari, sampai);
+      a = AK(),
+      m = KEU.mutasiKas(dari, sampai, undefined, a.akun);
     const baris = [
       { jml: [dari, "", "Saldo awal", "", "", "", m.saldoAwal, ""] },
     ];
@@ -209,7 +264,7 @@
         r.masuk,
         r.keluar,
         r.saldo,
-        kb.cocok[r.ref] ? "Ya" : "",
+        kb.cocok[kunciCocok(r)] ? "Ya" : "",
       ]),
     );
     baris.push({
@@ -218,8 +273,8 @@
 
     const sheets = [
       {
-        nama: "Mutasi kas",
-        judul: "Mutasi kas",
+        nama: "Mutasi " + a.nama,
+        judul: "Mutasi " + a.nama,
         kolom: [
           { h: "Tanggal", t: "tgl", w: 14 },
           { h: "No. jurnal", w: 18 },
@@ -234,33 +289,36 @@
         filter: true,
       },
     ];
-    if (kb.opname && kb.opname.tgl && kb.opname.saldo !== "") {
-      const buku = KEU.saldoKas(kb.opname.tgl);
+    const o = kb.opname[tab];
+    if (o && o.tgl && o.saldo !== "") {
+      const buku = KEU.saldoKas(o.tgl, undefined, a.akun);
       sheets.push({
         nama: "Hitung fisik",
-        judul: "Hitung fisik kas",
+        judul: "Hitung fisik " + a.nama,
         kolom: [
           { h: "Per tanggal", t: "tgl", w: 16 },
           { h: "Saldo buku", t: "rp", w: 20 },
           { h: "Saldo fisik", t: "rp", w: 20 },
           { h: "Selisih", t: "rp", w: 20 },
         ],
-        baris: [
-          [
-            kb.opname.tgl,
-            buku,
-            +kb.opname.saldo,
-            Math.round(+kb.opname.saldo - buku),
-          ],
-        ],
+        baris: [[o.tgl, buku, +o.saldo, Math.round(+o.saldo - buku)]],
       });
     }
-    EKSPOR.unduh({ dokumen: "Kas", periode: labelPeriode(), sheets });
+    EKSPOR.unduh({
+      dokumen: "Kas - " + a.nama,
+      periode: labelPeriode(),
+      sheets,
+    });
   }
 
   // ---------- Event ----------
   document.addEventListener("click", (ev) => {
     const t = ev.target;
+    const ta = t.closest("[data-tabakun]");
+    if (ta) {
+      tab = ta.dataset.tabakun;
+      return renderAll();
+    }
     const h = t.closest("[data-hapus]");
     if (h) {
       const tx = kb.tx.find((x) => x.id === h.dataset.hapus);
@@ -275,7 +333,7 @@
       return;
     }
     if (t.closest("#rkSimpan")) {
-      kb.opname = {
+      kb.opname[tab] = {
         tgl: $("#rkTgl").value,
         saldo:
           $("#rkSaldo").value === "" ? "" : Math.round(+$("#rkSaldo").value),
@@ -310,6 +368,7 @@
   window.addEventListener("storage", (ev) => {
     if (/^hris_(anggaran|utangpiutang|kasbank)$/.test(ev.key || "")) {
       kb = store.get(KEY, kb);
+      kb.opname = kb.opname || {};
       renderAll();
     }
   });
