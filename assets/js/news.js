@@ -20,7 +20,7 @@
   // style mandiri supaya tidak perlu mengubah styles.css tiap portal
   const st = document.createElement("style");
   st.textContent = `
-    #news { max-height: 360px; overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; scrollbar-width: thin; }
+    #news { max-height: 360px; overflow-y: auto; overscroll-behavior: auto; padding-right: 6px; scrollbar-width: thin; }
     #news::-webkit-scrollbar { width: 6px; }
     #news::-webkit-scrollbar-thumb { background: rgba(128,128,128,.4); border-radius: 6px; }
     #news .item:last-child { margin-bottom: 0; }
