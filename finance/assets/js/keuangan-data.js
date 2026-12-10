@@ -84,8 +84,15 @@
     kode === A.akumPeralatan[0] ? "k" : /^[156]/.test(kode) ? "d" : "k";
 
   // ---------- Helper ----------
-  const uid = () =>
-    Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  // ID deterministik: dua browser yang membuat data periode yang sama menghasilkan ID yang sama,
+  // sehingga penggabungan di database tidak menggandakan data.
+  let _uidP = "x",
+    _uidN = 0;
+  const mulaiUid = (p) => {
+    _uidP = p;
+    _uidN = 0;
+  };
+  const uid = () => _uidP + "-" + (++_uidN).toString(36);
   const perKey = (y, m) => y + "-" + pad2(m + 1);
   const hariDlm = (y, m) => new Date(y, m + 1, 0).getDate();
   const hariIni = () => tglKey(TODAY);
@@ -241,6 +248,8 @@
   };
 
   function genUP(up, y, m) {
+    mulaiUid("up" + y + "-" + m);
+    // ...isi lama...
     const r = rng(y * 7919 + m * 104729 + 101),
       akhir = adaBulan(y, m) ? TODAY.getDate() : hariDlm(y, m),
       hi = hariIni(),
@@ -474,7 +483,7 @@
         if (!it) {
           if (up.abaikan.includes(d.id + ":" + nama)) return;
           it = {
-            id: uid(),
+            id: "tg-" + d.id + "-" + nama, // <-- UBAH (tadinya: uid())
             tipe: "piutang",
             pihak: d.klien,
             no:
@@ -518,7 +527,7 @@
             const sisaIt = it.jumlah - dibayar(it);
             if (sisaIt > 0) {
               it.bayar.push({
-                id: uid(),
+                id: "by-" + d.id + "-" + nama, // <-- UBAH (tadinya: uid())
                 tgl: p.t,
                 jumlah: Math.min(p.jml, sisaIt),
                 metode: p.metode,
@@ -618,6 +627,8 @@
   };
 
   function genAnggaran(ang, y, m, nBulan) {
+    mulaiUid("ang" + y + "-" + m);
+    // ...isi lama...
     const per = perKey(y, m),
       kini = adaBulan(y, m),
       akhir = kini ? TODAY.getDate() : hariDlm(y, m),
@@ -801,6 +812,7 @@
   // 3. SEED: KAS (hanya setoran modal awal; transaksi lain dicatat manual di halaman Kas)
   // ====================================================================================================
   function genKb(kb, y, m) {
+    // ...isi lama (tidak perlu mulaiUid)...
     const hiTgl = hariIni();
     kb.seeded = kb.seeded || [];
 
@@ -814,7 +826,7 @@
         )
       )
         kb.tx.push({
-          id: uid(),
+          id: "kas-modal-awal",
           oleh: FIN_ID,
           tgl,
           jenis: "modal",
@@ -827,7 +839,7 @@
     const tambah = (id, tx) => {
       if (kb.seeded.includes(id) || tx.tgl > hiTgl) return;
       kb.seeded.push(id);
-      kb.tx.push({ id: uid(), oleh: FIN_ID, ...tx });
+      kb.tx.push({ id: "kas-" + id, oleh: FIN_ID, ...tx });
     };
     const key = perKey(y, m),
       r = rng(y * 991 + m * 53 + 777),

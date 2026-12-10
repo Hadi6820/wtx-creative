@@ -1,0 +1,96 @@
+/* mobile-scroll.css
+   Perbaikan scroll di HP: area scroll di dalam halaman dimatikan supaya hanya
+   halaman yang scroll (tidak ada "scroll di dalam scroll" yang menahan jari).
+   Tabel lebar tetap bisa digeser ke samping.
+   Pasang di SEMUA halaman, SETELAH css utamanya:
+   <link rel="stylesheet" href="(path)/mobile-scroll-fix.css" />            */
+
+@media (max-width: 900px) {
+  html,
+  body {
+    overflow-x: hidden;
+    overscroll-behavior-y: auto;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Daftar/tabel/news yang tadinya punya tinggi maksimal + scroll sendiri
+     -> tinggi bebas, halaman yang scroll. */
+  .fx-scroll,
+  .fx-scroll.s,
+  .scroll,
+  .kt-scroll,
+  #news,
+  #arsipList,
+  #tsRekap,
+  #tsHarian,
+  #jadwal {
+    max-height: none !important;
+    overflow-y: visible !important;
+    overscroll-behavior: auto !important;
+  }
+
+  /* Tabel lebar: geser ke samping saja, tidak menjebak scroll vertikal */
+  .scroll,
+  .kt-wrap,
+  #jadwal {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
+  }
+
+  /* Papan kanban / board: geser horizontal halus */
+  .kan,
+  .board,
+  .rk-board {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
+    scroll-snap-type: x proximity;
+  }
+  .kcol,
+  .kol,
+  .rk-col {
+    scroll-snap-align: start;
+  }
+
+  /* Kartu yang bisa di-drag tidak boleh menelan gesekan jari di layar sentuh */
+  .kcard {
+    touch-action: pan-x pan-y;
+    -webkit-user-drag: none;
+  }
+
+  /* Dialog panjang: scroll di dalam dialog saja, tidak tembus ke halaman */
+  dialog {
+    max-height: 90dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .dbox,
+  .fx-dlg {
+    max-height: 88dvh;
+  }
+
+  /* Sidebar (menu geser) boleh scroll sendiri */
+  .side {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* Target sentuh lebih nyaman */
+  .btn,
+  .fx-btn,
+  .chip,
+  .mini,
+  .rk-mini {
+    min-height: 36px;
+  }
+
+  /* Hindari iOS zoom otomatis saat fokus ke input */
+  input,
+  select,
+  textarea,
+  .fx-in {
+    font-size: 16px;
+  }
+}
