@@ -1,7 +1,3 @@
-- buat data laporan dummy dari portal.js
-- portal client //nanti lah itu capek awak
-- nih, sama buatkan jika divisi nya bizdev, section proyek berjalan klien itu button ajukan anggaran dibuat disabled
-
 Penjelasan hitungan gaji:
 - Tunjangan pokok       = Gaji pokok x 10%
 - Tunjangan jabatan     = Gaji pokok x 10%
@@ -24,6 +20,9 @@ DATABASE
 - kode project
 
 
-- kas & bank hapus
-
-- reimbursement manual langsung ke kepala divisi (dengan membawa bukti transaksi yang sah)
+FINANCE
+> Anggaran
+    - Gaji & Tunjangan bisa diedit untuk proses input nominal nya
+    - PPh21 Expense diubah jadi Beban Pajak Penghasilan
+    - Laba Rugi sebelum Pajak
+    - Laba Bersih

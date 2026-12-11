@@ -1,16 +1,14 @@
 // assets/js/db.js — muat PALING PERTAMA di setiap halaman portal (sebelum auth.js / payroll.js).
 // DATABASE = sumber kebenaran. localStorage hanya cache sementara untuk kode yang sinkron.
-// (() => {
 (() => {
-  //   const SUPABASE_URL = "https://kgqqgwpnmcfxzdzjibcd.supabase.co/rest/v1/";
   const SUPABASE_URL = "https://kgqqgwpnmcfxzdzjibcd.supabase.co";
   const ANON_KEY = "sb_publishable_7xSiXTgvfkoHlvYhSdh55w_rBKMMh-Q";
   const API = SUPABASE_URL + "/rest/v1/kv";
   const POLL_MS = 8000;
   const PREFIX = /^(hris_|bd_|creative_|wtx_)/;
+  // Key sb_publishable_ BUKAN JWT: jangan kirim sebagai Authorization Bearer (akan 401).
   const H = {
     apikey: ANON_KEY,
-    Authorization: "Bearer " + ANON_KEY, // <-- Wajib ditambahkan
     "Content-Type": "application/json",
   };
 
@@ -35,6 +33,8 @@
       window.dispatchEvent(new StorageEvent("storage", { key: k }));
     } catch (e) {}
   };
+  // fetch dengan keepalive dibatasi ±64 KB oleh browser: pakai hanya untuk isi kecil
+  const bolehKeepalive = (s) => new Blob([s]).size < 60000;
 
   // Hanya IT / CEO yang boleh mengisi database pertama kali (seed awal)
   const user = (() => {
@@ -159,33 +159,35 @@
   async function kirim(k) {
     let nilai = lokalGet(k);
     if (nilai == null || nilai === known[k]) return;
-    nilai = String(nilai); // pastikan selalu string
+    nilai = String(nilai);
 
     for (let i = 0; i < 4; i++) {
       const base = ver[k];
       let r;
       if (base == null) {
+        const body = JSON.stringify({ key: k, value: nilai, version: 1 });
         r = await fetch(API, {
           method: "POST",
-          keepalive: true,
+          keepalive: bolehKeepalive(body),
           headers: {
             ...H,
             Prefer: "return=representation,resolution=ignore-duplicates",
           },
-          body: JSON.stringify({ key: k, value: nilai, version: 1 }),
+          body,
         });
       } else {
+        const body = JSON.stringify({ value: nilai, version: base + 1 });
         r = await fetch(API + "?key=eq." + enc(k) + "&version=eq." + base, {
           method: "PATCH",
-          keepalive: true,
+          keepalive: bolehKeepalive(body),
           headers: { ...H, Prefer: "return=representation" },
-          body: JSON.stringify({ value: nilai, version: base + 1 }),
+          body,
         });
       }
 
       if (!r.ok) {
         const detail = await r.text();
-        console.error(`Gagal kirim key "${k}" (HTTP ${r.status}):`, detail);
+        console.error(`db.js: gagal kirim "${k}" (HTTP ${r.status}):`, detail);
         throw new Error("HTTP " + r.status);
       }
 
@@ -197,7 +199,7 @@
         return;
       }
 
-      // Jika kosong (key sudah ada di server atau versi berubah), ambil versi terbaru lalu gabung
+      // Kosong = key sudah ada di server atau versi berubah: ambil versi terbaru lalu gabung
       const cek = await fetch(API + "?key=eq." + enc(k), { headers: H });
       if (!cek.ok) throw new Error("HTTP " + cek.status);
       const s = await cek.json();
@@ -222,6 +224,7 @@
       try {
         await kirim(k);
       } catch (e) {
+        console.warn('db.js: gagal menyimpan "' + k + '", akan dicoba lagi', e);
         antre.add(k);
         gagal = true;
       }

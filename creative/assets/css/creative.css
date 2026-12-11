@@ -1229,3 +1229,24 @@ details summary {
 .emp.aku {
   box-shadow: 5px 5px 0 var(--hi);
 }
+
+/* ---- HP/tablet: scroll dalam tidak boleh menjebak scroll halaman ----
+   Tabel/daftar tidak lagi punya batas tinggi (hanya geser horizontal),
+   sehingga geser vertikal selalu menggulung halaman utama. */
+@media (max-width: 900px), (pointer: coarse) {
+  .scroll,
+  .fx-scroll,
+  .fx-scroll.s {
+    max-height: none;
+    overflow-y: visible;
+    overscroll-behavior-y: auto;
+  }
+  .scroll,
+  .kt-wrap,
+  .kan,
+  .board {
+    overflow-x: auto;
+    overscroll-behavior-x: contain; /* geser samping tidak memicu "back" browser */
+    -webkit-overflow-scrolling: touch;
+  }
+}

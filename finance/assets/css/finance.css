@@ -1567,7 +1567,7 @@ a.fx-row {
   overflow-y: auto;
   overflow-x: hidden;
   padding: 0 8px 6px 0; /* ruang untuk scrollbar + bayangan chip/bar */
-  overscroll-behavior: contain;
+  overscroll-behavior: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--ink) transparent;
 }
@@ -1596,5 +1596,26 @@ a.fx-row {
 
   .fx-scroll.s {
     max-height: 45vh;
+  }
+}
+
+/* ---- HP/tablet: scroll dalam tidak boleh menjebak scroll halaman ----
+   Tabel/daftar tidak lagi punya batas tinggi (hanya geser horizontal),
+   sehingga geser vertikal selalu menggulung halaman utama. */
+@media (max-width: 900px), (pointer: coarse) {
+  .scroll,
+  .fx-scroll,
+  .fx-scroll.s {
+    max-height: none;
+    overflow-y: visible;
+    overscroll-behavior-y: auto;
+  }
+  .scroll,
+  .kt-wrap,
+  .kan,
+  .board {
+    overflow-x: auto;
+    overscroll-behavior-x: contain; /* geser samping tidak memicu "back" browser */
+    -webkit-overflow-scrolling: touch;
   }
 }
