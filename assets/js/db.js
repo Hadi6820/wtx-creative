@@ -53,11 +53,12 @@
   // ---------- Indikator status kecil di pojok kiri bawah ----------
   let badge = null;
   function status(teks, warna) {
+    return; // badge tidak ditampilkan, matikan return untuk menampilkan. (badge mengganggu tampilan portal, tapi berguna untuk debugging.)
     const pasang = () => {
       if (!badge) {
         badge = document.createElement("div");
         badge.style.cssText =
-          "position:fixed;left:12px;bottom:12px;z-index:99999;padding:5px 12px;border:2.5px solid #111;border-radius:99px;font:700 12px system-ui,sans-serif;color:#111;box-shadow:2px 2px 0 #111;max-width:80vw";
+          "position:fixed;right:12px;bottom:12px;z-index:99999;padding:5px 12px;border:2.5px solid #111;border-radius:99px;font:700 12px system-ui,sans-serif;color:#111;box-shadow:2px 2px 0 #111;max-width:80vw";
         document.body.appendChild(badge);
       }
       badge.textContent = teks;
