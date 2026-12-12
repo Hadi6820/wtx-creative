@@ -21,8 +21,19 @@ DATABASE
 
 
 FINANCE
-> Anggaran
-    - Gaji & Tunjangan bisa diedit untuk proses input nominal nya
+dalam sistem finance, coba perbaiki ini
     - PPh21 Expense diubah jadi Beban Pajak Penghasilan
-    - Laba Rugi sebelum Pajak
-    - Laba Bersih
+    - Bank Service Expense diubah menjadi Beban Service Bank
+    - seluruh nama akun jurnal, ubah ke bahasa indonesia
+
+dalam laporan keuangan, laba rugi:
+    - Totalkan Laba Rugi sebelum Pajak Penghasilan
+    - Laba Bersih didapatkan setelah Laba Rugi sebelum Pajak Penghasilan - Beban Pajak Penghasilan
+
+dalam laporan keuangan:
+    - Jurnal kalo bisa pindahkan ke Laporan Keuangan
+
+dalam laporan keuangan, neraca:
+    - Owner's Capital diganti menjadi Modal Awal
+    - Pemilik dapat mengambil Dividen setiap tutup buku (per tahun)
+    - Dividen diambil dari laba ditahan dengan catatan perusahaan memiliki laba bersih yang aman dan menyisihkan dana untuk cadangan operasional perusahaan

@@ -1,5 +1,5 @@
 // Halaman Utang & Piutang: tagihan tetap/vendor (utang) dan invoice pelanggan (piutang), lengkap dengan pembayaran.
-// Urutan script: payroll.js, auth.js, sidebar.js, hris.js, bd-data.js, keuangan-data.js, jurnal.js (opsional), utang-piutang.js
+// Urutan script: payroll.js, auth.js, sidebar.js, hris.js, bd-data.js, keuangan-data.js, utang-piutang.js
 // Memakai dari file lain: ME, TODAY, rp(), fmtD(), $() (payroll.js/sidebar.js) · store, esc(), tglKey(), parseTgl(), EMP (hris.js/payroll.js)
 // Data disimpan di localStorage lewat store (kunci "hris_utangpiutang"). Ganti isi simpan() jika nanti pakai backend (GAS/Sheets).
 //   PIUTANG : invoice pelanggan. Dibuat lewat tombol "+ Buat invoice" (rincian baris, PPN 11% opsional, bisa dicetak), atau otomatis
@@ -294,9 +294,9 @@
   if (BDX) BDX.pasangGayaKeuangan();
   // ---------- Akun PPN (tombol tampil / sembunyi) ----------
   const PPN_AKUN = [
-    ["ppnKeluaran", "Income · dipungut dari pelanggan"],
-    ["ppnMasukan", "Outcome · dibayar ke vendor"],
-    ["utangPpn", "Payable · selisih disetor ke negara"],
+    ["ppnKeluaran", "Pemasukan · dipungut dari pelanggan"],
+    ["ppnMasukan", "Pengeluaran · dibayar ke vendor"],
+    ["utangPpn", "Utang · selisih disetor ke negara"],
   ];
   let ppnTampil = store.get("ppn_tampil", false);
 

@@ -1334,7 +1334,7 @@
           .map(({ y, m, g, st }) => {
             const p = g.pph || 0;
             return `<div class="fx-div"><div class="top2"><b>${BLN[m]} ${y}</b><small>${rp(g.beban)}</small></div>
-              <small class="meta" style="display:block;margin-bottom:4px">Wages ${rp(g.beban - p)} · PPh 21 ${rp(p)} · diterima pegawai ${rp(g.bersih)}</small>${tag(st)}</div>`;
+              <small class="meta" style="display:block;margin-bottom:4px">Gaji ${rp(g.beban - p)} · PPh 21 ${rp(p)} · diterima pegawai ${rp(g.bersih)}</small>${tag(st)}</div>`;
           })
           .join("")}</div>`
       : `<p class="meta">Belum ada slip gaji pada periode ini.</p>`;

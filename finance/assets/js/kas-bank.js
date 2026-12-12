@@ -1,32 +1,34 @@
 // Halaman Kas: saldo, mutasi dari jurnal, transaksi manual, dan pencocokan dengan hitungan uang fisik.
-// Ada dua akun: Cash in Bank dan Petty Cash (tab di atas). Mutasi = baris akun tsb pada jurnal, jadi pembayaran
-// utang/piutang, pemakaian anggaran, dan gaji otomatis muncul di Cash in Bank. Transaksi manual hanya untuk hal di luar itu.
-// Isi Petty Cash = uang keluar dari Cash in Bank dan masuk ke Petty Cash (muncul di kedua tab).
+// Ada dua akun: Kas di Bank dan Kas Kecil (tab di atas). Mutasi = baris akun tsb pada jurnal, jadi pembayaran
+// utang/piutang, pemakaian anggaran, dan gaji otomatis muncul di Kas di Bank. Transaksi manual hanya untuk hal di luar itu.
+// Isi Kas Kecil = uang keluar dari Kas di Bank dan masuk ke Kas Kecil (muncul di kedua tab).
+// Dividen: hanya bisa dicatat setelah tutup buku dan dibatasi aturan KEU.aturanDividen (laba bersih aman + cadangan operasional).
 // Urutan script: payroll.js, auth.js, ekspor.js, sidebar.js, hris.js, bd-data.js, keuangan-data.js, kas-bank.js
 // Data tambahan di localStorage (kunci "hris_kasbank"): transaksi manual (tx), tanda cocok (cocok), hitung fisik per akun (opname).
 (() => {
   const KEY = "kasbank";
   const AKUN = {
-    kas: { nama: "Cash in Bank", akun: KEU.A.kas, awalan: "" },
-    kaskecil: { nama: "Petty Cash", akun: KEU.A.kasKecil, awalan: "kk|" },
+    kas: { nama: "Kas di Bank", akun: KEU.A.kas, awalan: "" },
+    kaskecil: { nama: "Kas Kecil", akun: KEU.A.kasKecil, awalan: "kk|" },
   };
   const JENIS = {
     modal: "Setoran modal",
+    dividen: "Pembagian dividen (setelah tutup buku)",
     pendapatan: "Pendapatan lain-lain",
-    beban: "Operating expense",
-    iklan: "Advertising expense",
-    sewa: "Rent expense",
-    lisensi: "License expense",
-    asuransi: "Insurance expense",
-    bank: "Bank service charge",
-    perlengkapan: "Beli Supplies",
-    peralatan: "Beli Equipment",
-    kaskecil: "Isi Petty Cash (dari Cash in Bank)",
-    beban_kaskecil: "Operating expense dari Petty Cash",
+    beban: "Beban operasional",
+    iklan: "Beban iklan",
+    sewa: "Beban sewa",
+    lisensi: "Beban lisensi",
+    asuransi: "Beban asuransi",
+    bank: "Beban service bank",
+    perlengkapan: "Beli Perlengkapan",
+    peralatan: "Beli Peralatan",
+    kaskecil: "Isi Kas Kecil (dari Kas di Bank)",
+    beban_kaskecil: "Beban operasional dari Kas Kecil",
     setor_ppn: "Setor PPN (bayar Utang PPN)",
   };
-  const MASUK = ["modal", "pendapatan"]; // jenis yang menambah Cash in Bank
-  const DARI_KASKECIL = ["beban_kaskecil"]; // jenis yang memakai uang Petty Cash
+  const MASUK = ["modal", "pendapatan"]; // jenis yang menambah Kas di Bank
+  const DARI_KASKECIL = ["beban_kaskecil"]; // jenis yang memakai uang Kas Kecil
   const uid = () =>
     Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const rpS = (n) => (n < 0 ? "−" : "") + rp(Math.abs(n));
@@ -40,7 +42,7 @@
     simpan();
   }
   kb.cocok = kb.cocok || {};
-  // data hitung fisik lama (satu akun) dipindah ke Cash in Bank
+  // data hitung fisik lama (satu akun) dipindah ke Kas di Bank
   if (kb.opname && ("tgl" in kb.opname || "saldo" in kb.opname))
     kb.opname = { kas: kb.opname };
   kb.opname = kb.opname || {};
@@ -117,7 +119,7 @@
         rpS(m.masuk - m.keluar),
         "Masuk dikurangi keluar",
       ],
-      ["Total kas", "var(--hi)", rpS(total), "Cash in Bank + Petty Cash"],
+      ["Total kas", "var(--hi)", rpS(total), "Kas di Bank + Kas Kecil"],
     ];
     $("#stats").innerHTML = items
       .map(
@@ -201,15 +203,47 @@
     $("#kJenis").innerHTML = Object.entries(JENIS)
       .map(([k, l]) => `<option value="${k}">${l}</option>`)
       .join("");
-    // di tab Petty Cash, pilihan awal = pengeluaran dari Petty Cash
+    // di tab Kas Kecil, pilihan awal = pengeluaran dari Kas Kecil
     if (tab === "kaskecil") $("#kJenis").value = "beban_kaskecil";
     $("#kTgl").value = tglKey(TODAY);
     $("#kTgl").max = tglKey(TODAY);
     $("#kJumlah").value = "";
     $("#kKet").value = "";
     $("#frmErr").textContent = "";
+    tampilInfoDividen();
     $("#dlgForm").showModal();
   }
+  // Petunjuk aturan dividen: tampil di form saat jenis "Pembagian dividen" dipilih
+  const infoDiv = document.createElement("div");
+  infoDiv.className = "fx-note w";
+  infoDiv.style.display = "none";
+  $("#kJenis").closest("label").insertAdjacentElement("afterend", infoDiv);
+  function tampilInfoDividen() {
+    if ($("#kJenis").value !== "dividen") {
+      infoDiv.style.display = "none";
+      return;
+    }
+    const tgl = $("#kTgl").value || tglKey(TODAY),
+      ad = KEU.aturanDividen(tgl);
+    infoDiv.style.display = "";
+    infoDiv.innerHTML =
+      "Dividen diambil pemilik setiap tutup buku (per tahun) dari laba ditahan, selama perusahaan punya laba bersih yang aman dan menyisihkan cadangan operasional.<br>" +
+      "Tahun buku " +
+      ad.tahunBuku +
+      ": laba bersih " +
+      rpS(ad.labaBersih) +
+      " · laba ditahan tersedia " +
+      rp(ad.labaDitahan) +
+      " · cadangan operasional " +
+      rp(ad.cadangan) +
+      " · <b>batas dividen " +
+      rp(ad.maks) +
+      "</b>" +
+      (ad.boleh ? "" : "<br><b>" + esc(ad.alasan) + "</b>");
+  }
+  $("#kJenis").addEventListener("change", tampilInfoDividen);
+  $("#kTgl").addEventListener("change", tampilInfoDividen);
+
   $("#frm").addEventListener("submit", (ev) => {
     ev.preventDefault();
     const err = (t) => ($("#frmErr").textContent = t);
@@ -219,11 +253,25 @@
     if (!tgl || tgl > tglKey(TODAY))
       return err("Tanggal tidak boleh di masa depan.");
     if (!(jumlah > 0)) return err("Jumlah harus lebih dari 0.");
+    if (jenis === "dividen") {
+      const ad = KEU.aturanDividen(tgl);
+      if (!ad.boleh) return err(ad.alasan);
+      if (jumlah > ad.maks)
+        return err(
+          "Dividen melebihi batas yang aman: maksimal " +
+            rp(ad.maks) +
+            " (laba ditahan " +
+            rp(ad.labaDitahan) +
+            ", kas harus menyisakan cadangan operasional " +
+            rp(ad.cadangan) +
+            ").",
+        );
+    }
     if (!MASUK.includes(jenis)) {
-      // uang keluar: cek saldo akun yang dipakai (Petty Cash atau Cash in Bank)
+      // uang keluar: cek saldo akun yang dipakai (Kas Kecil atau Kas di Bank)
       const pakaiKecil = DARI_KASKECIL.includes(jenis),
         akunPakai = pakaiKecil ? KEU.A.kasKecil : KEU.A.kas,
-        namaPakai = pakaiKecil ? "Petty Cash" : "Cash in Bank";
+        namaPakai = pakaiKecil ? "Kas Kecil" : "Kas di Bank";
       if (
         KEU.saldoKas(tgl, undefined, akunPakai) < jumlah &&
         !confirm(

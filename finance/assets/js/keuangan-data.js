@@ -7,8 +7,10 @@
 //              dan Kas. Tidak ada data statis; bulan yang sudah dibuat dicatat supaya tidak dobel.
 //   2. JURNAL: semua transaksi diubah jadi jurnal berpasangan (debit = kredit) oleh KEU.jurnal().
 //   3. LAPORAN: labaRugi, neraca, arusKas, bukuBesar, neracaSaldo, mutasiKas, saldoKas (semua dihitung dari jurnal yang sama, jadi selalu cocok).
-// Bagan akun sengaja dibuat sederhana (gaya MYOB dasar): Kas, Piutang Usaha, Utang Usaha, Modal Pemilik, Pendapatan Jasa, dan beberapa akun beban.
-// Hanya ada satu akun kas (tidak ada rekening bank). Tidak ada PPN, utang pajak, atau akun bunga/biaya bank.
+// Bagan akun sengaja dibuat sederhana (gaya MYOB dasar) dan seluruh nama akun memakai bahasa Indonesia:
+// Kas di Bank, Kas Kecil, Piutang Usaha, Utang Usaha, Modal Awal, Dividen, Pendapatan Jasa, dan beberapa akun beban.
+// Laba rugi: laba sebelum pajak penghasilan dihitung dulu, lalu dikurangi Beban Pajak Penghasilan menjadi laba bersih.
+// Dividen: diambil pemilik setiap tutup buku (per tahun) dari laba ditahan, hanya jika laba bersih aman dan dana cadangan operasional tersisih (aturanDividen).
 // Kunci localStorage (lewat store): hris_anggaran, hris_utangpiutang, hris_kasbank.
 // Jika VERSI dinaikkan, data lama dibuang dan dibuat ulang otomatis.
 (() => {
@@ -22,6 +24,7 @@
   const INVOICE_PER_BULAN = [0, 0]; // 0 = tidak ada invoice acak; tagihan hanya dari deal Menang di pipeline BD + tagihan tetap bulanan
   const MAKS_TELAT_DEMO = 30; // data demo: invoice pelanggan paling lama telat sekian hari (tidak ada tunggakan yang lebih tua dari ini)
   const PLAFON_BIAYA = 0.4; // sama dengan anggaran.js
+  const CADANGAN_BULAN = 3; // dana cadangan operasional yang harus tersisa di kas setelah dividen = sekian bulan beban tahun buku terakhir
   const PENYETUJU = ["CEO", "Head of Finance"];
   const DIVISI = ["Creative", "Business Development", "HR", "IT", "Finance"];
   const BDX = window.BD || null;
@@ -29,33 +32,34 @@
 
   // ---------- Bagan akun ----------
   const A = {
-    // Current Assets
-    kas: ["1-1100", "Cash in Bank"],
-    kasKecil: ["1-1150", "Petty Cash"],
-    piutang: ["1-1200", "Account Receivable"],
-    perlengkapan: ["1-1300", "Supplies"],
-    // Fixed Assets
-    peralatan: ["1-2100", "Equipment"],
-    akumPeralatan: ["1-2200", "Equipment Accum Dep"],
+    // Aset lancar
+    kas: ["1-1100", "Kas di Bank"],
+    kasKecil: ["1-1150", "Kas Kecil"],
+    piutang: ["1-1200", "Piutang Usaha"],
+    perlengkapan: ["1-1300", "Perlengkapan"],
+    // Aset tetap
+    peralatan: ["1-2100", "Peralatan"],
+    akumPeralatan: ["1-2200", "Akumulasi Penyusutan Peralatan"],
     // Pendukung (wajib agar jurnal seimbang)
-    utang: ["2-1100", "Accounts Payable"],
-    modal: ["3-1100", "Owner's Capital"],
-    pendapatan: ["4-1100", "Service Revenue"],
-    pendapatanLain: ["4-2100", "Other Income"],
+    utang: ["2-1100", "Utang Usaha"],
+    modal: ["3-1100", "Modal Awal"],
+    dividen: ["3-1200", "Dividen"], // pengurang ekuitas; hanya boleh diambil setelah tutup buku (lihat aturanDividen)
+    pendapatan: ["4-1100", "Pendapatan Jasa"],
+    pendapatanLain: ["4-2100", "Pendapatan Lain-lain"],
     // PPN (aktif hanya jika ada PPN pada data input)
-    ppnMasukan: ["1-1400", "VAT Input (PPN Masukan)"],
-    ppnKeluaran: ["2-1200", "VAT Output (PPN Keluaran)"],
-    utangPpn: ["2-1300", "VAT Payable (Utang PPN)"],
-    // Expense
-    gaji: ["6-1100", "Wages & Salaries Expense"],
-    pph21: ["6-1200", "PPh21 Expense"],
-    operasional: ["6-2100", "Operating Expense"],
-    sewa: ["6-2300", "Rent Expense"],
-    lisensi: ["6-2350", "License Expense"],
-    iklan: ["6-2500", "Advertising Expense"],
-    bank: ["6-2700", "Bank Service Charge"],
-    asuransi: ["6-2800", "Insurance Expense"],
-    penyusutan: ["6-3100", "Depreciation Expense"],
+    ppnMasukan: ["1-1400", "PPN Masukan"],
+    ppnKeluaran: ["2-1200", "PPN Keluaran"],
+    utangPpn: ["2-1300", "Utang PPN"],
+    // Beban
+    gaji: ["6-1100", "Beban Gaji & Tunjangan"],
+    pph21: ["6-1200", "Beban Pajak Penghasilan"], // dipisah dari beban usaha di laporan laba rugi
+    operasional: ["6-2100", "Beban Operasional"],
+    sewa: ["6-2300", "Beban Sewa"],
+    lisensi: ["6-2350", "Beban Lisensi"],
+    iklan: ["6-2500", "Beban Iklan"],
+    bank: ["6-2700", "Beban Service Bank"],
+    asuransi: ["6-2800", "Beban Asuransi"],
+    penyusutan: ["6-3100", "Beban Penyusutan"],
   };
   const MASA_PAKAI_BULAN = 60; // penyusutan peralatan garis lurus 5 tahun
   const PPN_KODE = [A.ppnKeluaran[0], A.ppnMasukan[0], A.utangPpn[0]];
@@ -67,7 +71,7 @@
       return /sewa/i.test(judul) ? A.sewa : A.lisensi;
     if (kategori === "Marketing") return A.iklan;
     if (kategori === "Penggajian") return A.gaji;
-    if (kategori === "Peralatan") return A.perlengkapan; // aset (Supplies)
+    if (kategori === "Peralatan") return A.perlengkapan; // aset (Perlengkapan)
     return A.operasional;
   }
   const SEMUA_AKUN = Object.values(A).sort((x, y) => x[0].localeCompare(y[0]));
@@ -81,7 +85,11 @@
       6: "beban",
     })[kode[0]];
   const sisiNormal = (kode) =>
-    kode === A.akumPeralatan[0] ? "k" : /^[156]/.test(kode) ? "d" : "k";
+    kode === A.akumPeralatan[0]
+      ? "k"
+      : kode === A.dividen[0] || /^[156]/.test(kode)
+        ? "d"
+        : "k";
 
   // ---------- Helper ----------
   // ID deterministik: dua browser yang membuat data periode yang sama menghasilkan ID yang sama,
@@ -216,16 +224,16 @@
   // Gaji karyawan dicatat dari payroll (lihat susunDasar), bukan dari daftar ini.
   // [pihak, keterangan, kode nomor, jumlah min, jumlah maks, tanggal terbit, jatuh tempo (hari setelah terbit)]
   const TAGIHAN_TETAP = [
-    ["PLN (Listrik)", "Tagihan listrik kantor", "PLN", 3200000, 5800000, 3, 17],
-    ["PDAM (Air)", "Tagihan air kantor", "PDAM", 350000, 750000, 4, 16],
+    ["PLN (Listrik)", "Tagihan listrik kantor", "PLN", 2000000, 3500000, 5, 20],
+    ["PDAM (Air)", "Tagihan air kantor", "PDAM", 200000, 500000, 5, 20],
     [
-      "Penyedia Internet Kantor",
+      "BizIndi",
       "Tagihan internet/WiFi bulanan",
-      "INET",
-      1200000,
-      1200000,
+      "BizIndi",
+      500000,
+      750000,
       5,
-      10,
+      20,
     ],
   ];
   // Termin proyek: porsi DP mengikuti aturan di bd-data.js (min 50%); tenggat dihitung oleh tempoTermin()
@@ -564,35 +572,24 @@
     "Business Development": [
       ["Entertain klien", "Marketing", 1500000, 3500000],
       ["Transport meeting klien luar kota", "Perjalanan", 800000, 2500000],
-      ["Pelatihan negosiasi & sales", "Pelatihan", 1500000, 3000000],
       ["Materi promosi & company profile cetak", "Marketing", 700000, 2000000],
     ],
     HR: [
-      ["Pelatihan karyawan (soft skill)", "Pelatihan", 2000000, 4500000],
-      ["Biaya rekrutmen", "Lainnya", 1500000, 3000000],
+      // ["Pelatihan karyawan (soft skill)", "Pelatihan", 2000000, 4500000],
+      // ["Biaya rekrutmen", "Lainnya", 1500000, 3000000],
       ["Insentif khusus & tunjangan tambahan", "Penggajian", 2000000, 5000000],
       ["Gathering & apresiasi tim", "Operasional", 1500000, 3500000],
       ["Asuransi & medical check-up karyawan", "Lainnya", 1500000, 3500000],
     ],
     IT: [
       ["Lisensi software editing", "Sewa & Lisensi", 2000000, 4000000],
-      ["Hosting server & domain", "Sewa & Lisensi", 800000, 2000000],
-      ["Pelatihan keamanan data", "Pelatihan", 1000000, 2500000],
       ["Servis & perawatan komputer/perangkat", "Operasional", 700000, 1800000],
       ["Pemeliharaan jaringan & backup data", "Operasional", 500000, 1500000],
     ],
     Finance: [
-      ["Pelatihan perpajakan & akuntansi", "Pelatihan", 1500000, 3500000],
-      ["Software akuntansi & e-faktur", "Sewa & Lisensi", 800000, 2000000],
-      ["Jasa konsultan pajak & audit", "Lainnya", 2000000, 5000000],
+      ["Software akuntansi", "Sewa & Lisensi", 800000, 2000000],
       ["Biaya administrasi & transaksi", "Operasional", 300000, 900000],
       ["Perawatan & perbaikan kecil kantor", "Operasional", 1000000, 3000000],
-      [
-        "Servis, pajak & BBM kendaraan operasional",
-        "Operasional",
-        1200000,
-        3000000,
-      ],
       ["ATK & perlengkapan kantor", "Operasional", 500000, 1500000],
       ["Kebersihan & pemeliharaan kantor", "Operasional", 600000, 1500000],
       ["Konsumsi & pantry kantor", "Operasional", 700000, 1800000],
@@ -835,7 +832,7 @@
         });
     }
 
-    // Petty Cash: isi tiap bulan dari Cash in Bank + pengeluaran kecil
+    // Kas Kecil: isi tiap bulan dari Kas di Bank + pengeluaran kecil
     const tambah = (id, tx) => {
       if (kb.seeded.includes(id) || tx.tgl > hiTgl) return;
       kb.seeded.push(id);
@@ -857,7 +854,7 @@
       tgl: tglKey(new Date(y, m, 3)),
       jenis: "kaskecil",
       jumlah: isi,
-      ket: "Isi Petty Cash " + BLN[m] + " " + y,
+      ket: "Isi Kas Kecil " + BLN[m] + " " + y,
     });
     let sisa = Math.round(isi * 0.9);
     const n = 4 + Math.floor(r() * 3);
@@ -1009,7 +1006,7 @@
         ),
       );
     });
-    // Gaji: dicatat saat slip dibayar. PPh21 dipisah ke PPh21 Expense.
+    // Gaji: dicatat saat slip dibayar. PPh21 dipisah ke Beban Pajak Penghasilan.
     bulanSeed().forEach(([y, m]) => {
       const ss = statusSlip(y, m);
       if (ss.st !== "dibayar") return;
@@ -1077,24 +1074,44 @@
   // Transaksi manual di halaman Kas -> [debit, kredit, kategori, grup]
   const KB_AKUN = {
     modal: [A.kas, A.modal, "Setoran modal", "pendanaan"],
+    dividen: [A.dividen, A.kas, "Pembagian dividen", "pendanaan"],
     pendapatan: [A.kas, A.pendapatanLain, "Pendapatan lain-lain", "operasi"],
-    beban: [A.operasional, A.kas, "Operating expense", "operasi"],
-    iklan: [A.iklan, A.kas, "Advertising expense", "operasi"],
-    sewa: [A.sewa, A.kas, "Rent expense", "operasi"],
-    lisensi: [A.lisensi, A.kas, "License expense", "operasi"],
-    asuransi: [A.asuransi, A.kas, "Insurance expense", "operasi"],
-    bank: [A.bank, A.kas, "Bank service charge", "operasi"],
-    kaskecil: [A.kasKecil, A.kas, "Isi Petty Cash", "operasi"],
+    beban: [A.operasional, A.kas, "Beban operasional", "operasi"],
+    iklan: [A.iklan, A.kas, "Beban iklan", "operasi"],
+    sewa: [A.sewa, A.kas, "Beban sewa", "operasi"],
+    lisensi: [A.lisensi, A.kas, "Beban lisensi", "operasi"],
+    asuransi: [A.asuransi, A.kas, "Beban asuransi", "operasi"],
+    bank: [A.bank, A.kas, "Beban service bank", "operasi"],
+    kaskecil: [A.kasKecil, A.kas, "Isi Kas Kecil", "operasi"],
     beban_kaskecil: [
       A.operasional,
       A.kasKecil,
-      "Operating expense (Petty Cash)",
+      "Beban operasional (Kas Kecil)",
       "operasi",
     ],
-    perlengkapan: [A.perlengkapan, A.kas, "Pembelian Supplies", "operasi"],
-    peralatan: [A.peralatan, A.kas, "Pembelian Equipment", "investasi"],
+    perlengkapan: [A.perlengkapan, A.kas, "Pembelian Perlengkapan", "operasi"],
+    peralatan: [A.peralatan, A.kas, "Pembelian Peralatan", "investasi"],
     setor_ppn: [A.utangPpn, A.kas, "Setor PPN", "operasi"],
   };
+
+  // Keterangan transaksi kas yang tersimpan dengan istilah Inggris (data lama) ditampilkan dalam bahasa Indonesia
+  const ISTILAH_LAMA = [
+    [/Petty Cash/g, "Kas Kecil"],
+    [/Cash in Bank/g, "Kas di Bank"],
+    [/Operating expense/gi, "Beban operasional"],
+    [/Advertising expense/gi, "Beban iklan"],
+    [/Rent expense/gi, "Beban sewa"],
+    [/License expense/gi, "Beban lisensi"],
+    [/Insurance expense/gi, "Beban asuransi"],
+    [/Bank service charge/gi, "Beban service bank"],
+    [/Beli Supplies/g, "Beli Perlengkapan"],
+    [/Beli Equipment/g, "Beli Peralatan"],
+  ];
+  const ketIndo = (t) =>
+    ISTILAH_LAMA.reduce(
+      (x, [re, ganti]) => x.replace(re, ganti),
+      String(t || ""),
+    );
 
   function susunKb() {
     const kb = ambil("kasbank");
@@ -1102,15 +1119,20 @@
       .map((t) => {
         const c = KB_AKUN[t.jenis];
         if (!c) return null;
-        return entri(t.tgl, "k:" + t.id, "Kas", c[2], c[3], t.ket || c[2], [
-          B(c[0], t.jumlah, 0),
-          B(c[1], 0, t.jumlah),
-        ]);
+        return entri(
+          t.tgl,
+          "k:" + t.id,
+          "Kas",
+          c[2],
+          c[3],
+          ketIndo(t.ket) || c[2],
+          [B(c[0], t.jumlah, 0), B(c[1], 0, t.jumlah)],
+        );
       })
       .filter(Boolean);
   }
 
-  // Penyusutan otomatis tiap akhir bulan (garis lurus) dari total pembelian Equipment
+  // Penyusutan otomatis tiap akhir bulan (garis lurus) dari total pembelian Peralatan
   function susunPenyusutan() {
     const tx = (ambil("kasbank").tx || []).filter(
       (t) => t.jenis === "peralatan",
@@ -1132,7 +1154,7 @@
             "Penyusutan",
             "Penyusutan peralatan",
             "operasi",
-            "Penyusutan Equipment " + BLN[m] + " " + y,
+            "Penyusutan Peralatan " + BLN[m] + " " + y,
             [B(A.penyusutan, dep, 0), B(A.akumPeralatan, 0, dep)],
           ),
         );
@@ -1200,15 +1222,19 @@
     const sum = (a) => a.reduce((x, r) => x + r[2], 0),
       totalPend = sum(pend),
       totalBeban = sum(beban),
-      produksi = sum(beban.filter((r) => r[0][0] === "5"));
+      produksi = sum(beban.filter((r) => r[0][0] === "5")),
+      pajak = sum(beban.filter((r) => r[0] === A.pph21[0])), // Beban Pajak Penghasilan
+      labaSebelumPajak = totalPend - (totalBeban - pajak);
     return {
       pend,
       beban,
       totalPend,
-      totalBeban,
+      totalBeban, // sudah termasuk beban pajak penghasilan
       produksi,
       labaKotor: totalPend - produksi,
-      laba: totalPend - totalBeban,
+      pajak,
+      labaSebelumPajak, // pendapatan - semua beban selain pajak penghasilan
+      laba: labaSebelumPajak - pajak, // laba bersih
     };
   }
 
@@ -1220,6 +1246,11 @@
       awalTahun = thn + "-01-01";
     const lrAll = labaRugi(null, sampai, jur).laba,
       lrIni = labaRugi(awalTahun, sampai, jur).laba;
+    // Dividen yang sudah diambil: sebelum tahun ini mengurangi laba ditahan, tahun ini tampil sendiri
+    const divSemua = sal(A.dividen),
+      mpIni = saldoAkun(jur, awalTahun, sampai).get(A.dividen[0]),
+      divIni = mpIni ? mpIni.d - mpIni.k : 0,
+      divLalu = divSemua - divIni;
     const aset = [
       [A.kas[1], sal(A.kas)],
       [A.kasKecil[1], sal(A.kasKecil)],
@@ -1236,8 +1267,9 @@
     ];
     const ekuitas = [
       [A.modal[1], kre(A.modal)],
-      ["Laba ditahan (tahun sebelumnya)", lrAll - lrIni],
+      ["Laba ditahan (tahun sebelumnya)", lrAll - lrIni - divLalu],
       ["Laba (rugi) tahun berjalan", lrIni],
+      [A.dividen[1] + " (tahun berjalan)", -divIni], // pengurang ekuitas
     ];
     const sum = (a) => a.reduce((x, r) => x + r[1], 0);
     const totalAset = sum(aset),
@@ -1251,6 +1283,50 @@
       totalLiab,
       totalEkuitas,
       selisih: Math.round(totalAset - totalLiab - totalEkuitas),
+    };
+  }
+
+  // Aturan dividen: pemilik mengambil dividen setiap tutup buku (per tahun), dari laba ditahan.
+  // Syarat: (1) tahun buku yang sudah ditutup (tahun sebelum tanggal pengambilan) mencatat laba bersih positif,
+  //         (2) jumlah tidak melebihi laba ditahan yang tersedia, dan
+  //         (3) kas sesudah dividen masih menyisakan dana cadangan operasional (CADANGAN_BULAN x rata-rata beban bulanan tahun buku itu).
+  function aturanDividen(tgl, jur = jurnal()) {
+    const tahunBuku = +tgl.slice(0, 4) - 1,
+      awal = tahunBuku + "-01-01",
+      akhir = tahunBuku + "-12-31";
+    const lr = labaRugi(awal, akhir, jur),
+      labaBersih = lr.laba,
+      labaDitahanSampai = labaRugi(null, akhir, jur).laba;
+    // semua dividen yang sudah diambil sampai tanggal ini (tidak termasuk transaksi yang sedang dibuat)
+    const div = saldoAkun(jur, null, tgl).get(A.dividen[0]),
+      sudahDiambil = div ? div.d - div.k : 0;
+    const labaDitahan = Math.max(0, labaDitahanSampai - sudahDiambil),
+      cadangan = Math.round((lr.totalBeban / 12) * CADANGAN_BULAN),
+      kas = saldoKas(tgl, jur, A.kas) + saldoKas(tgl, jur, A.kasKecil),
+      maks = Math.max(0, Math.min(labaDitahan, kas - cadangan));
+    let alasan = "";
+    if (!(labaBersih > 0))
+      alasan =
+        "Tutup buku " +
+        tahunBuku +
+        " belum mencatat laba bersih yang aman, jadi dividen belum bisa diambil.";
+    else if (!(labaDitahan > 0))
+      alasan = "Laba ditahan sudah habis diambil sebagai dividen.";
+    else if (!(maks > 0))
+      alasan =
+        "Kas belum cukup untuk menyisihkan dana cadangan operasional (" +
+        CADANGAN_BULAN +
+        " bulan beban).";
+    return {
+      tahunBuku,
+      labaBersih,
+      labaDitahan,
+      sudahDiambil,
+      cadangan,
+      kas,
+      maks: labaBersih > 0 ? maks : 0,
+      boleh: !alasan,
+      alasan,
     };
   }
 
@@ -1342,7 +1418,7 @@
   }
 
   // Mutasi akun Kas (satu-satunya akun kas)
-  // Mutasi satu akun kas (bawaan: Cash in Bank; isi akun = A.kasKecil untuk Petty Cash)
+  // Mutasi satu akun kas (bawaan: Kas di Bank; isi akun = A.kasKecil untuk Kas Kecil)
   function mutasiKas(dari, sampai, jur = jurnal(), akun = A.kas) {
     let awal = 0;
     const rows = [];
@@ -1493,6 +1569,8 @@
     arusKas,
     bukuBesar,
     neracaSaldo,
+    aturanDividen,
+    CADANGAN_BULAN,
     mutasiKas,
     saldoKas,
     gajiBulan,

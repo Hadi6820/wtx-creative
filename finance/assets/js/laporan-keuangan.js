@@ -1,4 +1,4 @@
-// Halaman Laporan Keuangan: Laba Rugi, Neraca, Arus Kas, dan Buku Besar (termasuk Neraca Saldo). Semua bisa diunduh sebagai Excel.
+// Halaman Laporan Keuangan: Laba Rugi, Neraca, Arus Kas, Buku Besar (termasuk Neraca Saldo), dan Jurnal. Semua bisa diunduh sebagai Excel.
 // Urutan script: payroll.js, auth.js, ekspor.js, sidebar.js, hris.js, bd-data.js, keuangan-data.js, laporan-keuangan.js
 // Memakai dari file lain: TODAY, BLN, MIN_YEAR, rp(), fmtD(), $() · esc(), pad2(), tglKey(), parseTgl() · KEU (keuangan-data.js) · EKSPOR (ekspor.js)
 // Semua laporan dihitung dari satu jurnal (KEU.jurnal), jadi angkanya selalu saling cocok: laba rugi -> neraca, arus kas -> saldo kas, buku besar -> neraca saldo.
@@ -8,6 +8,7 @@
     ["nr", "Neraca"],
     ["ak", "Arus Kas"],
     ["bb", "Buku Besar"],
+    ["jr", "Jurnal"],
   ];
   const rpS = (n) => (n < 0 ? "−" : "") + rp(Math.abs(n));
   const cls = (n) => (n < 0 ? "n kt-neg" : "n");
@@ -87,9 +88,10 @@
         a.beban.filter((r) => r[0][0] === "5"),
         b.beban.filter((r) => r[0][0] === "5"),
       ),
+      // beban usaha = akun 6-xxxx di luar Beban Pajak Penghasilan (pajak ditampilkan terpisah setelah laba sebelum pajak)
       operasi: gabung(
-        a.beban.filter((r) => r[0][0] === "6"),
-        b.beban.filter((r) => r[0][0] === "6"),
+        a.beban.filter((r) => r[0][0] === "6" && r[0] !== KEU.A.pph21[0]),
+        b.beban.filter((r) => r[0][0] === "6" && r[0] !== KEU.A.pph21[0]),
       ),
     };
   }
@@ -119,6 +121,14 @@
       sec("Beban usaha") +
       x.operasi.map(baris).join("") +
       tot("Total beban usaha", sum(x.operasi, "a"), sum(x.operasi, "b"));
+    h += tot(
+      "Laba (rugi) sebelum pajak penghasilan",
+      a.labaSebelumPajak,
+      b.labaSebelumPajak,
+    );
+    h +=
+      sec("Pajak penghasilan") +
+      baris({ k: KEU.A.pph21[0], n: KEU.A.pph21[1], a: a.pajak, b: b.pajak });
     h += tot("Laba (rugi) bersih", a.laba, b.laba);
     if (x.estGaji || x.estGajiLalu) {
       h += sec("Catatan: gaji yang belum dicatat");
@@ -130,7 +140,7 @@
       );
     }
     h += `</tbody></table></div>
-      <p class="meta">Pembanding: ${labelLalu()} (selisih laba ${persen(a.laba, b.laba)}). Pendapatan dan beban dicatat saat tagihan terbit/klaim disetujui (basis akrual); gaji dicatat saat slip dibayar tanggal 30.</p>`;
+      <p class="meta">Laba bersih = laba (rugi) sebelum pajak penghasilan − beban pajak penghasilan. Pembanding: ${labelLalu()} (selisih laba bersih ${persen(a.laba, b.laba)}). Pendapatan dan beban dicatat saat tagihan terbit/klaim disetujui (basis akrual); gaji dicatat saat slip dibayar tanggal 30.</p>`;
     return h;
   }
 
@@ -156,7 +166,24 @@
         </div>
       </div>
       <p class="${n.selisih ? "kt-neg" : "kt-ok"}">${n.selisih ? "Tidak seimbang, selisih " + rpS(n.selisih) : "Seimbang: total aset = liabilitas + ekuitas (" + rp(n.totalAset) + ")"}</p>
-      <p class="meta">Laba tahun berjalan dihitung dari seluruh pendapatan dikurangi beban sejak 1 Januari ${s.slice(0, 4)}. Gaji yang belum dibayar pada bulan berjalan belum termasuk.</p>`;
+      <p class="meta">Laba tahun berjalan dihitung dari seluruh pendapatan dikurangi beban (termasuk beban pajak penghasilan) sejak 1 Januari ${s.slice(0, 4)}. Gaji yang belum dibayar pada bulan berjalan belum termasuk.</p>
+      ${htmlDividen(s, jur)}`;
+  }
+
+  // Aturan dividen: pemilik mengambil dividen setiap tutup buku (per tahun) dari laba ditahan
+  function htmlDividen(s, jur) {
+    const d = KEU.aturanDividen(s, jur),
+      r = (l, v, kelas) =>
+        `<tr><td class="ind">${l}</td><td class="${kelas || cls(v)}">${rpS(v)}</td></tr>`;
+    return `<div class="kt-sub">Dividen pemilik</div>
+      <p class="meta">Pemilik dapat mengambil dividen setiap tutup buku (per tahun). Dividen diambil dari laba ditahan dengan catatan perusahaan memiliki laba bersih yang aman dan menyisihkan dana untuk cadangan operasional perusahaan (${KEU.CADANGAN_BULAN} bulan beban). Pencatatannya lewat halaman Kas, jenis “Pembagian dividen”.</p>
+      <div class="kt-wrap"><table class="kt-tbl"><thead><tr><th>Batas dividen · tutup buku ${d.tahunBuku}</th><th class="n">Jumlah</th></tr></thead><tbody>
+        ${r("Laba bersih tahun buku " + d.tahunBuku, d.labaBersih)}
+        ${r("Laba ditahan yang tersedia (setelah dividen yang sudah diambil)", d.labaDitahan)}
+        ${r("Kas saat ini (Kas di Bank + Kas Kecil)", d.kas)}
+        ${r("Dana cadangan operasional yang harus disisihkan", d.cadangan)}
+      </tbody><tfoot><tr><td>Dividen maksimal yang boleh diambil</td><td class="n">${rp(d.maks)}</td></tr></tfoot></table></div>
+      ${d.boleh ? "" : `<p class="kt-neg">${esc(d.alasan)}</p>`}`;
   }
 
   // ---------- Arus Kas ----------
@@ -185,7 +212,7 @@
       <tr class="jml"><td>Kas bersih dari pendanaan</td><td class="${cls(k.totalPendanaan)}">${rpS(k.totalPendanaan)}</td></tr>
       <tr class="jml"><td>Kenaikan (penurunan) kas</td><td class="${cls(k.kenaikan)}">${rpS(k.kenaikan)}</td></tr>
       </tbody><tfoot><tr><td>Saldo kas akhir</td><td class="n">${rpS(k.saldoAkhir)}</td></tr></tfoot></table></div>
-      <p class="${Math.round(cek - k.saldoAkhir) ? "kt-neg" : "kt-ok"}">${Math.round(cek - k.saldoAkhir) ? "Tidak cocok dengan saldo Cash in Bank: " + rpS(cek) : "Cocok dengan saldo Cash in Bank per " + fmtD(parseTgl(s))}</p>
+      <p class="${Math.round(cek - k.saldoAkhir) ? "kt-neg" : "kt-ok"}">${Math.round(cek - k.saldoAkhir) ? "Tidak cocok dengan saldo Kas di Bank: " + rpS(cek) : "Cocok dengan saldo Kas di Bank per " + fmtD(parseTgl(s))}</p>
       <p class="meta">Rincian mutasi ada di halaman Kas.</p>`;
   }
 
@@ -258,6 +285,16 @@
     baris.push({
       jml: ["", "Total beban usaha", sum(x.operasi, "a"), sum(x.operasi, "b")],
     });
+    baris.push({
+      jml: [
+        "",
+        "Laba (rugi) sebelum pajak penghasilan",
+        a.labaSebelumPajak,
+        b.labaSebelumPajak,
+      ],
+    });
+    baris.push({ sec: "Pajak penghasilan" });
+    baris.push([KEU.A.pph21[0], KEU.A.pph21[1], a.pajak, b.pajak]);
     baris.push({ jml: ["", "Laba (rugi) bersih", a.laba, b.laba] });
     if (x.estGaji || x.estGajiLalu) {
       baris.push({ sec: "Catatan: gaji yang belum dicatat" });
@@ -319,6 +356,8 @@
         n.selisih
           ? "Tidak seimbang, selisih " + rpS(n.selisih)
           : "Seimbang: total aset = liabilitas + ekuitas",
+        "Dividen diambil pemilik setiap tutup buku (per tahun) dari laba ditahan, dengan catatan laba bersih aman dan dana cadangan operasional tersisih. Batas dividen: " +
+          rp(KEU.aturanDividen(s, jur).maks),
       ],
       sheets: [
         {
@@ -439,9 +478,211 @@
     };
   }
 
+  // ---------- Jurnal (dipindah dari halaman Anggaran dan Utang & Piutang) ----------
+  const bKey = (y, m) => y + "-" + pad2(m + 1);
+  const v = (n) => (n ? rp(n) : "—");
+  const kls = (n) => (n < 0 ? ' class="n kt-neg"' : ' class="n"');
+
+  function rekapJr(list) {
+    const r = { n: list.length, pendapatan: 0, beban: 0, masuk: 0, keluar: 0 };
+    list.forEach((e) => {
+      if (e.grup === "transfer") return;
+      e.baris.forEach((b) => {
+        const j = KEU.jenisAkun(b.a[0]);
+        if (j === "pendapatan") r.pendapatan += b.k - b.d;
+        if (j === "beban") r.beban += b.d - b.k;
+        if (b.a === KEU.A.kas) {
+          r.masuk += b.d;
+          r.keluar += b.k;
+        }
+      });
+    });
+    r.laba = r.pendapatan - r.beban;
+    r.kas = r.masuk - r.keluar;
+    return r;
+  }
+
+  // Data jurnal untuk periode yang dipilih (bulan, atau satu tahun jika "Semua bulan")
+  function dataJr(jur) {
+    const grup = KEU.grupBulan(jur),
+      perBulan = BLN.map((_, m) => grup[bKey(pY, m)] || []),
+      list = pM < 0 ? perBulan.flat() : perBulan[pM];
+    const akun = new Map();
+    list.forEach((e) =>
+      e.baris.forEach((b) => {
+        const x = akun.get(b.a[0]) || { nama: b.a[1], d: 0, k: 0 };
+        x.d += b.d;
+        x.k += b.k;
+        akun.set(b.a[0], x);
+      }),
+    );
+    return {
+      perBulan,
+      list,
+      akun: [...akun.entries()].sort((a, b) => a[0].localeCompare(b[0])),
+      totalJ: list.reduce((a, e) => a + e.jumlah, 0),
+      rk: perBulan.map(rekapJr),
+      tot: rekapJr(perBulan.flat()),
+    };
+  }
+
+  function htmlJR(jur) {
+    const { list, akun, totalJ, rk, tot } = dataJr(jur),
+      label = labelPeriode();
+    const rekapHTML = `<div class="kt-sub">Rekap bulanan ${pY} · klik baris bulan untuk melihat jurnalnya</div>
+      <div class="kt-wrap"><table class="kt-tbl">
+      <thead><tr><th>Bulan</th><th class="n">Jurnal</th><th class="n">Pendapatan</th><th class="n">Beban</th><th class="n">Laba / rugi</th><th class="n">Kas masuk</th><th class="n">Kas keluar</th><th class="n">Kas bersih</th></tr></thead>
+      <tbody>${rk
+        .map(
+          (r, m) =>
+            `<tr data-bln="${m}" class="${m === pM ? "on" : ""}${r.n ? "" : " kosong"}"><td>${BLN[m]}</td><td class="n">${r.n || "—"}</td><td class="n">${v(r.pendapatan)}</td><td class="n">${v(r.beban)}</td><td${kls(r.laba)}>${r.n ? rpS(r.laba) : "—"}</td><td class="n">${v(r.masuk)}</td><td class="n">${v(r.keluar)}</td><td${kls(r.kas)}>${r.n ? rpS(r.kas) : "—"}</td></tr>`,
+        )
+        .join("")}</tbody>
+      <tfoot><tr data-bln="-1"><td>Total ${pY}</td><td class="n">${tot.n}</td><td class="n">${v(tot.pendapatan)}</td><td class="n">${v(tot.beban)}</td><td${kls(tot.laba)}>${rpS(tot.laba)}</td><td class="n">${v(tot.masuk)}</td><td class="n">${v(tot.keluar)}</td><td${kls(tot.kas)}>${rpS(tot.kas)}</td></tr></tfoot>
+    </table></div>`;
+
+    let detail;
+    if (!list.length)
+      detail = `<p class="meta">Belum ada jurnal pada ${label}.</p>`;
+    else {
+      const akunHTML = akun
+        .map(
+          ([kode, x]) =>
+            `<tr><td>${kode}</td><td>${esc(x.nama)}</td><td class="n">${v(x.d)}</td><td class="n">${v(x.k)}</td></tr>`,
+        )
+        .join("");
+      const jurnalHTML = list
+        .map((e) =>
+          e.baris
+            .slice()
+            .sort((a, b) => (b.d > 0) - (a.d > 0))
+            .map((b, i) =>
+              i === 0
+                ? `<tr><td>${fmtD(parseTgl(e.tgl))}</td><td>${e.no}</td><td>${b.a[0]} ${esc(b.a[1])}</td><td class="ket">${esc(e.ket)}<br><small class="meta">${esc(e.sumber)}</small></td><td class="n">${b.d ? rp(b.d) : ""}</td><td class="n">${b.k ? rp(b.k) : ""}</td></tr>`
+                : `<tr><td></td><td></td><td${b.k ? ' class="ind"' : ""}>${b.a[0]} ${esc(b.a[1])}</td><td></td><td class="n">${b.d ? rp(b.d) : ""}</td><td class="n">${b.k ? rp(b.k) : ""}</td></tr>`,
+            )
+            .join(""),
+        )
+        .join("");
+      detail = `
+      <div class="kt-sub">Ringkasan akun · ${label}</div>
+      <div class="kt-wrap"><table class="kt-tbl">
+        <thead><tr><th>Kode</th><th>Akun</th><th class="n">Debit</th><th class="n">Kredit</th></tr></thead>
+        <tbody>${akunHTML}</tbody>
+        <tfoot><tr><td></td><td>Total</td><td class="n">${rp(totalJ)}</td><td class="n">${rp(totalJ)}</td></tr></tfoot>
+      </table></div>
+      <div class="kt-sub">Jurnal umum · ${label}</div>
+      <div class="kt-wrap kt-scroll"><table class="kt-tbl">
+        <thead><tr><th>Tanggal</th><th>No. jurnal</th><th>Akun</th><th>Keterangan</th><th class="n">Debit</th><th class="n">Kredit</th></tr></thead>
+        <tbody>${jurnalHTML}</tbody>
+      </table></div>`;
+    }
+    return `${rekapHTML}
+      <p class="meta">${label} · ${list.length} jurnal${list.length ? " · total debit " + rp(totalJ) + " = total kredit " + rp(totalJ) + " (seimbang)" : ""}</p>
+      ${detail}
+      <p class="meta">Otomatis dari semua transaksi keuangan. Dasar akrual: pendapatan dan beban dicatat saat tagihan terbit atau pemakaian anggaran dicatat; kas dicatat saat pembayaran.</p>`;
+  }
+
+  function xlJR(jur) {
+    const { list, akun, totalJ, rk, tot } = dataJr(jur),
+      label = labelPeriode();
+    const barisJurnal = [];
+    list.forEach((e) =>
+      e.baris
+        .slice()
+        .sort((a, b) => (b.d > 0) - (a.d > 0))
+        .forEach((b) =>
+          barisJurnal.push([
+            e.tgl,
+            e.no,
+            b.a[0],
+            b.a[1],
+            e.ket,
+            e.sumber,
+            b.d,
+            b.k,
+          ]),
+        ),
+    );
+    barisJurnal.push({ jml: ["", "", "", "", "Total", "", totalJ, totalJ] });
+    const barisAkun = akun.map(([kode, x]) => [kode, x.nama, x.d, x.k]);
+    barisAkun.push({ jml: ["", "Total", totalJ, totalJ] });
+    const barisRekap = rk.map((r, m) => [
+      BLN[m],
+      r.n || 0,
+      r.pendapatan,
+      r.beban,
+      r.laba,
+      r.masuk,
+      r.keluar,
+      r.kas,
+    ]);
+    barisRekap.push({
+      jml: [
+        "Total " + pY,
+        tot.n,
+        tot.pendapatan,
+        tot.beban,
+        tot.laba,
+        tot.masuk,
+        tot.keluar,
+        tot.kas,
+      ],
+    });
+    return {
+      dokumen: "Jurnal",
+      periode: label,
+      info: [list.length + " jurnal · total debit = total kredit"],
+      sheets: [
+        {
+          nama: "Jurnal umum",
+          judul: "Jurnal umum",
+          kolom: [
+            { h: "Tanggal", t: "tgl", w: 14 },
+            { h: "No. jurnal", w: 18 },
+            { h: "Kode akun", w: 13 },
+            { h: "Nama akun", w: 30 },
+            { h: "Keterangan", w: 52, wrap: true },
+            { h: "Sumber", w: 14 },
+            { h: "Debit", t: "rp", w: 18 },
+            { h: "Kredit", t: "rp", w: 18 },
+          ],
+          baris: barisJurnal,
+          filter: true,
+        },
+        {
+          nama: "Ringkasan akun",
+          judul: "Ringkasan akun",
+          kolom: [
+            { h: "Kode akun", w: 13 },
+            { h: "Nama akun", w: 34 },
+            { h: "Debit", t: "rp", w: 20 },
+            { h: "Kredit", t: "rp", w: 20 },
+          ],
+          baris: barisAkun,
+        },
+        {
+          nama: "Rekap bulanan",
+          judul: "Rekap bulanan tahun " + pY,
+          kolom: [
+            { h: "Bulan", w: 16 },
+            { h: "Jurnal", t: "n", w: 10 },
+            { h: "Pendapatan", t: "rp", w: 18 },
+            { h: "Beban", t: "rp", w: 18 },
+            { h: "Laba / rugi", t: "rp", w: 18 },
+            { h: "Kas masuk", t: "rp", w: 18 },
+            { h: "Kas keluar", t: "rp", w: 18 },
+            { h: "Kas bersih", t: "rp", w: 18 },
+          ],
+          baris: barisRekap,
+        },
+      ],
+    };
+  }
+
   // ---------- Render & event ----------
-  const HTML = { lr: htmlLR, nr: htmlNR, ak: htmlAK, bb: htmlBB };
-  const EKS = { lr: xlLR, nr: xlNR, ak: xlAK, bb: xlBB };
+  const HTML = { lr: htmlLR, nr: htmlNR, ak: htmlAK, bb: htmlBB, jr: htmlJR };
+  const EKS = { lr: xlLR, nr: xlNR, ak: xlAK, bb: xlBB, jr: xlJR };
   function render() {
     const jur = KEU.jurnal();
     renderPicker(jur);
@@ -457,6 +698,11 @@
     const tb = t.closest("[data-tab]");
     if (tb) {
       tab = tb.dataset.tab;
+      return render();
+    }
+    const bl = t.closest("[data-bln]");
+    if (bl) {
+      pM = +bl.dataset.bln;
       return render();
     }
     const ak = t.closest("[data-akun]");
